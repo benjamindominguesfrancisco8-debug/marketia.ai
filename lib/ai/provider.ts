@@ -8,8 +8,8 @@ export class AIProviderError extends Error {
 }
 
 export function getAIProviderConfigStatus() {
-  const apiKeyConfigured = Boolean(process.env.AI_PROVIDER_API_KEY?.trim());
-  const model = process.env.AI_MODEL?.trim() || "";
+  const apiKeyConfigured = Boolean(process.env.OPENAI_API_KEY?.trim());
+  const model = process.env.OPENAI_MODEL?.trim() || "";
   return {
     apiKeyConfigured,
     modelConfigured: Boolean(model),
@@ -22,38 +22,46 @@ export function isAIProviderConfigured() {
   return status.apiKeyConfigured && status.modelConfigured;
 }
 
-function extractText(content: unknown): string {
-  if (typeof content === "string") return content.trim();
-  if (!Array.isArray(content)) return "";
-  return content
-    .map((part) => {
-      if (!part || typeof part !== "object" || !("text" in part)) return "";
-      return typeof part.text === "string" ? part.text : "";
-    })
-    .join("")
+function extractResponseText(payload: unknown): string {
+  if (!payload || typeof payload !== "object") return "";
+  const response = payload as {
+    output_text?: unknown;
+    output?: Array<{
+      type?: string;
+      content?: Array<{ type?: string; text?: unknown }>;
+    }>;
+  };
+
+  if (typeof response.output_text === "string" && response.output_text.trim()) {
+    return response.output_text.trim();
+  }
+
+  return (response.output || [])
+    .filter((item) => item.type === "message")
+    .flatMap((item) => item.content || [])
+    .filter((part) => part.type === "output_text" && typeof part.text === "string")
+    .map((part) => part.text as string)
+    .join("\n")
     .trim();
 }
 
 export async function generateAIResponse(messages: ChatMessage[]) {
-  const apiKey = process.env.AI_PROVIDER_API_KEY?.trim();
-  const model = process.env.AI_MODEL?.trim();
-  if (!apiKey) throw new AIProviderError("A chave do provedor de IA não está configurada na Vercel.");
-  if (!model) throw new AIProviderError("O modelo de IA não está configurado na Vercel.");
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  const model = process.env.OPENAI_MODEL?.trim();
+  if (!apiKey) throw new AIProviderError("A chave da OpenAI não está configurada na Vercel.");
+  if (!model) throw new AIProviderError("O modelo da OpenAI não está configurado na Vercel.");
 
-  const configuredBaseUrl = process.env.AI_PROVIDER_BASE_URL?.trim()
-    || "https://generativelanguage.googleapis.com/v1beta/openai";
-  let endpoint: string;
-  try {
-    const base = new URL(configuredBaseUrl);
-    if (base.protocol !== "https:") throw new Error("HTTPS required");
-    endpoint = base.toString().replace(/\/+$/, "") + "/chat/completions";
-  } catch {
-    throw new AIProviderError("A URL do provedor de IA está inválida. Verifique AI_PROVIDER_BASE_URL.");
-  }
+  const instructions = messages.find((message) => message.role === "system")?.content;
+  const input = messages
+    .filter((message) => message.role !== "system")
+    .map((message) => ({
+      role: message.role,
+      content: [{ type: "input_text", text: message.content }],
+    }));
 
   let response: Response;
   try {
-    response = await fetch(endpoint, {
+    response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       cache: "no-store",
       headers: {
@@ -62,57 +70,57 @@ export async function generateAIResponse(messages: ChatMessage[]) {
       },
       body: JSON.stringify({
         model,
-        temperature: 0.4,
-        max_tokens: 1800,
-        messages,
+        instructions,
+        input,
+        max_output_tokens: 1800,
       }),
       signal: AbortSignal.timeout(45000),
     });
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     throw new AIProviderError(timedOut
-      ? "A IA demorou demais para responder. Tente novamente."
-      : "Não foi possível alcançar o provedor de IA. Verifique a conexão e tente novamente.");
+      ? "A OpenAI demorou demais para responder. Tente novamente."
+      : "Não foi possível alcançar a OpenAI. Verifique a conexão e tente novamente.");
   }
 
   if (!response.ok) {
-    console.error("[MARKETIA.AI] Falha no provedor de IA:", {
+    let providerMessage = "";
+    try {
+      const errorPayload = await response.json() as { error?: { code?: string; type?: string } };
+      providerMessage = errorPayload.error?.code || errorPayload.error?.type || "";
+    } catch {
+      // Não expõe o corpo bruto do provedor ao usuário.
+    }
+    console.error("[MARKETIA.AI] Falha na OpenAI:", {
       status: response.status,
-      statusText: response.statusText,
+      code: providerMessage,
       model,
     });
     if (response.status === 401 || response.status === 403) {
-      throw new AIProviderError("O provedor recusou a chave de IA. O administrador precisa conferir a credencial na Vercel.");
+      throw new AIProviderError("A OpenAI recusou a chave. Confira OPENAI_API_KEY nas variáveis de ambiente da Vercel.");
     }
     if (response.status === 404) {
-      throw new AIProviderError("O modelo ou endpoint configurado não foi encontrado. Confira AI_MODEL e AI_PROVIDER_BASE_URL.");
+      throw new AIProviderError("O modelo configurado não foi encontrado ou não está disponível para este projeto. Confira OPENAI_MODEL.");
     }
     if (response.status === 429) {
-      throw new AIProviderError("O provedor de IA atingiu o limite de uso. Aguarde um pouco e tente novamente.");
+      throw new AIProviderError("A OpenAI informou limite de uso ou falta de saldo/crédito. Confira o faturamento e os limites do projeto.");
     }
     if (response.status >= 500) {
-      throw new AIProviderError("O provedor de IA está temporariamente indisponível. Tente novamente.");
+      throw new AIProviderError("A OpenAI está temporariamente indisponível. Tente novamente.");
     }
-    throw new AIProviderError("O provedor rejeitou a solicitação. Confira a configuração da IA na Vercel.");
+    throw new AIProviderError("A OpenAI rejeitou a solicitação. Confira o modelo e as configurações da API.");
   }
 
   let payload: unknown;
   try {
     payload = await response.json();
   } catch {
-    throw new AIProviderError("O provedor retornou uma resposta inválida.");
+    throw new AIProviderError("A OpenAI retornou uma resposta inválida.");
   }
 
-  if (!payload || typeof payload !== "object" || !("choices" in payload)) {
-    throw new AIProviderError("O provedor retornou uma resposta em formato inesperado.");
-  }
-
-  const choices = (payload as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-  }).choices;
-  const content = extractText(choices?.[0]?.message?.content);
+  const content = extractResponseText(payload);
   if (!content) {
-    throw new AIProviderError("O provedor não retornou texto. Tente reformular a solicitação.");
+    throw new AIProviderError("A OpenAI não retornou texto. Tente reformular a solicitação.");
   }
   return content;
 }
