@@ -29,7 +29,6 @@ export async function generateAIResponse(messages: ChatMessage[], specialists: S
         temperature: 0.4,
         max_tokens: 1400,
         messages,
-        metadata: { product: "marketia-ai", specialists: specialists.join(",") },
       }),
       signal: AbortSignal.timeout(45000),
     });
