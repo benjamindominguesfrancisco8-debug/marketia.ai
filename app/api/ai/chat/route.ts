@@ -182,7 +182,8 @@ export async function POST(request: Request) {
       created_by: userId,
       sender_role: "user",
       content: message,
-      specialists: [],
+      specialists: specialistIds,
+      model: null,
     },
     {
       conversation_id: activeConversationId,
