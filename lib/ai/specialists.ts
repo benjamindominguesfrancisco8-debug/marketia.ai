@@ -34,12 +34,13 @@ const rules: Array<{ id: SpecialistId; terms: string[] }> = [
 
 export function selectSpecialists(message: string): SpecialistId[] {
   const normalized = message.toLocaleLowerCase("pt-BR");
-  const selected = rules
-    .filter((rule) => rule.terms.some((term) => normalized.includes(term)))
-    .map((rule) => rule.id);
-  if (!selected.includes("strategy") && selected.length === 0) selected.push("strategy");
-  if (selected.length > 3) return selected.slice(0, 3);
-  return selected;
+  const selected: SpecialistId[] = ["strategy"];
+  for (const rule of rules) {
+    if (rule.terms.some((term) => normalized.includes(term)) && !selected.includes(rule.id)) {
+      selected.push(rule.id);
+    }
+  }
+  return selected.slice(0, 3);
 }
 
 export function buildSpecialistContext(ids: SpecialistId[]) {
