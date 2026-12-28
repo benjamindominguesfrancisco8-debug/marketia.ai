@@ -66,6 +66,8 @@ npm run build
 - Nunca versionar arquivos `.env`, tokens, senhas ou chaves privadas.
 - O navegador recebe apenas a publishable key; não use secret/service-role keys no cliente.
 - Dados de cada organização são protegidos por RLS.
+- As funções privilegiadas usam `SECURITY DEFINER` com `search_path` vazio e verificações internas de identidade/permissão; não remova essas verificações sem redesenhar o fluxo.
+- A tabela `ai_rate_limits` não possui política para acesso direto do cliente; o acesso ocorre pela função de limite de uso.
 - A criação inicial é realizada por uma função SQL autenticada e transacional.
 - Não há cobrança nem execução de campanhas nesta fase.
 
