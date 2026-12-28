@@ -83,7 +83,7 @@ export async function POST(request: Request) {
             failure: `${siteUrl}/plans?payment=failed`,
           },
           auto_return: "approved",
-          payment_methods: { excluded_payment_types: [{ id: "credit_card" }, { id: "debit_card" }, { id: "ticket" }] },
+          payment_methods: { excluded_payment_types: [{ id: "credit_card" }, { id: "debit_card" }, { id: "ticket" }, { id: "account_money" }] },
           metadata: { organization_id: organizationId, plan, period, payment_id: payment.id },
         }),
         signal: AbortSignal.timeout(20000),
