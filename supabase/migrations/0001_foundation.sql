@@ -170,9 +170,9 @@ begin
  if v_user_id is null then raise exception 'authentication required'; end if;
  if char_length(trim(coalesce(p_name,''))) not between 2 and 120 then raise exception 'invalid business name'; end if;
  if char_length(trim(coalesce(p_segment,''))) not between 2 and 100 then raise exception 'invalid business segment'; end if;
- if p_company_size not in ('solo','micro','small','medium','large') then raise exception 'invalid company size'; end if;
+ if p_company_size is null or p_company_size not in ('solo','micro','small','medium','large') then raise exception 'invalid company size'; end if;
  if char_length(trim(coalesce(p_target_audience,''))) not between 10 and 1200 then raise exception 'invalid target audience'; end if;
- if p_primary_goal not in ('more_sales','brand_awareness','leads','retention','organization','other') then raise exception 'invalid primary goal'; end if;
+ if p_primary_goal is null or p_primary_goal not in ('more_sales','brand_awareness','leads','retention','organization','other') then raise exception 'invalid primary goal'; end if;
  if char_length(trim(coalesce(p_main_challenge,''))) not between 10 and 1200 then raise exception 'invalid main challenge'; end if;
 
  insert into public.organizations(name,created_by) values(trim(p_name),v_user_id) returning id into v_organization_id;
@@ -186,3 +186,8 @@ end;
 $$;
 revoke all on function public.complete_onboarding(text,text,text,text,text,text) from public;
 grant execute on function public.complete_onboarding(text,text,text,text,text,text) to authenticated;
+
+-- Backfill profiles if the migration is applied after test users already exist.
+insert into public.profiles(id,full_name)
+select id,nullif(trim(raw_user_meta_data->>'full_name'),'') from auth.users
+on conflict(id) do nothing;
