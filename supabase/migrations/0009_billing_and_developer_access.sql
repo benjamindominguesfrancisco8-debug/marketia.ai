@@ -105,10 +105,10 @@ begin
 
   insert into public.billing_subscriptions(
     organization_id,plan_key,billing_period,status,provider,
-    current_period_start,current_period_end,generations_limit,brands_limit,is_developer_grant
+    current_period_start,current_period_end,generations_limit,strategies_limit,brands_limit,is_developer_grant
   ) values (
     p_organization_id,'business','developer','active','developer',
-    now(),null,-1,-1,true
+    now(),null,-1,-1,-1,true
   )
   on conflict (organization_id) do update set
     plan_key='business',
@@ -118,6 +118,7 @@ begin
     current_period_start=now(),
     current_period_end=null,
     generations_limit=-1,
+    strategies_limit=-1,
     brands_limit=-1,
     is_developer_grant=true,
     updated_at=now();
@@ -303,26 +304,26 @@ begin
   from public.billing_subscriptions where organization_id=v_payment.organization_id for update;
   v_period_start := greatest(now(),coalesce(v_period_end,now()));
   v_period_end := v_period_start + make_interval(months => v_months);
-  select generations,brands into v_plan_limits from (
-    values ('starter',100,1),('pro',300,3),('business',1000,10)
-  ) as plan_limits(plan_key,generations,brands)
+  select generations,strategies,brands into v_plan_limits from (
+    values ('starter',100,100,1),('pro',300,300,3),('business',1000,1000,10)
+  ) as plan_limits(plan_key,generations,strategies,brands)
   where plan_key=v_payment.plan_key;
 
   update public.billing_payments set status='approved',provider_payment_id=p_provider_payment_id,
     approved_at=now(),updated_at=now() where id=v_payment.id;
   insert into public.billing_subscriptions(
     organization_id,plan_key,billing_period,status,provider,provider_subscription_id,
-    current_period_start,current_period_end,generations_limit,brands_limit,is_developer_grant,updated_at
+    current_period_start,current_period_end,generations_limit,strategies_limit,brands_limit,is_developer_grant,updated_at
   ) values (
     v_payment.organization_id,v_payment.plan_key,v_payment.billing_period,'active','mercadopago',
     v_payment.provider_subscription_id,v_period_start,v_period_end,
-    v_plan_limits.generations,v_plan_limits.brands,false,now()
+    v_plan_limits.generations,v_plan_limits.strategies,v_plan_limits.brands,false,now()
   )
   on conflict(organization_id) do update set
     plan_key=excluded.plan_key,billing_period=excluded.billing_period,status='active',
     provider='mercadopago',provider_subscription_id=excluded.provider_subscription_id,
     current_period_start=excluded.current_period_start,current_period_end=excluded.current_period_end,
-    generations_limit=excluded.generations_limit,brands_limit=excluded.brands_limit,
+    generations_limit=excluded.generations_limit,strategies_limit=excluded.strategies_limit,brands_limit=excluded.brands_limit,
     is_developer_grant=false,updated_at=now();
 
   insert into public.audit_logs(organization_id,actor_user_id,action,resource_type,resource_id,metadata)
@@ -334,3 +335,60 @@ end;
 $$;
 revoke all on function public.activate_billing_payment(uuid,text,integer) from public,anon,authenticated;
 grant execute on function public.activate_billing_payment(uuid,text,integer) to service_role;
+
+alter table public.billing_subscriptions
+  add column if not exists strategies_limit integer not null default 10 check (strategies_limit >= -1);
+
+create table if not exists public.ai_strategy_usage (
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  usage_month date not null,
+  strategy_count integer not null default 0 check (strategy_count >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (organization_id, usage_month)
+);
+alter table public.ai_strategy_usage enable row level security;
+revoke all on public.ai_strategy_usage from anon, authenticated;
+
+create or replace function public.consume_ai_strategy(p_organization_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare
+  v_plan text := 'free';
+  v_limit integer := 10;
+  v_used integer := 0;
+  v_month date := date_trunc('month',now())::date;
+begin
+  if auth.uid() is null then raise exception 'authentication required'; end if;
+  if not public.has_org_permission(p_organization_id,'ai.use') then raise exception 'permission denied'; end if;
+  select plan_key,strategies_limit into v_plan,v_limit
+  from public.billing_subscriptions
+  where organization_id=p_organization_id and status='active'
+    and (current_period_end is null or current_period_end > now())
+  for update;
+  if not found then v_plan := 'free'; v_limit := 10; end if;
+  if v_limit < 0 then return jsonb_build_object('allowed',true,'plan',v_plan,'limit',-1,'used',0,'remaining',-1); end if;
+  insert into public.ai_strategy_usage(organization_id,usage_month,strategy_count)
+  values(p_organization_id,v_month,0) on conflict (organization_id,usage_month) do nothing;
+  select strategy_count into v_used from public.ai_strategy_usage
+  where organization_id=p_organization_id and usage_month=v_month for update;
+  if v_used >= v_limit then return jsonb_build_object('allowed',false,'plan',v_plan,'limit',v_limit,'used',v_used,'remaining',0); end if;
+  update public.ai_strategy_usage set strategy_count=strategy_count+1,updated_at=now()
+  where organization_id=p_organization_id and usage_month=v_month;
+  return jsonb_build_object('allowed',true,'plan',v_plan,'limit',v_limit,'used',v_used+1,'remaining',greatest(v_limit-v_used-1,0));
+end;
+$$;
+
+create or replace function public.release_ai_strategy(p_organization_id uuid)
+returns void language plpgsql security definer set search_path=''
+as $$
+begin
+  if auth.uid() is null then raise exception 'authentication required'; end if;
+  if not public.has_org_permission(p_organization_id,'ai.use') then raise exception 'permission denied'; end if;
+  update public.ai_strategy_usage set strategy_count=greatest(strategy_count-1,0),updated_at=now()
+  where organization_id=p_organization_id and usage_month=date_trunc('month',now())::date;
+end;
+$$;
+revoke all on function public.consume_ai_strategy(uuid) from public;
+revoke all on function public.release_ai_strategy(uuid) from public;
+grant execute on function public.consume_ai_strategy(uuid) to authenticated;
+grant execute on function public.release_ai_strategy(uuid) to authenticated;
