@@ -47,10 +47,10 @@ export async function POST(request: Request) {
   }
 
   if (!getAIProviderConfigStatus().apiKeyConfigured) {
-    return jsonError("A chave do provedor de IA não está configurada na Vercel. O administrador precisa adicioná-la em AI_PROVIDER_API_KEY.", 503);
+    return jsonError("A chave do OpenAI não está configurada na Vercel. O administrador precisa adicioná-la em OPENAI_API_KEY.", 503);
   }
   if (!getAIProviderConfigStatus().modelConfigured) {
-    return jsonError("O modelo de IA não está configurado na Vercel. O administrador precisa preencher AI_MODEL.", 503);
+    return jsonError("O modelo de IA não está configurado na Vercel. O administrador precisa preencher OPENAI_MODEL.", 503);
   }
 
   if (activeConversationId) {
@@ -190,7 +190,7 @@ export async function POST(request: Request) {
       sender_role: "assistant",
       content: answer,
       specialists: specialistIds,
-      model: process.env.AI_MODEL?.trim() || null,
+      model: process.env.OPENAI_MODEL?.trim() || null,
     },
   ]);
   if (saveError) {
