@@ -204,3 +204,133 @@ create table if not exists public.billing_payment_events (
 );
 alter table public.billing_payment_events enable row level security;
 revoke all on public.billing_payment_events from anon, authenticated;
+
+-- Atomic quota reservation prevents concurrent requests from exceeding the monthly plan allowance.
+create or replace function public.consume_ai_generation(p_organization_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_user_id uuid := (select auth.uid());
+  v_plan text := 'free';
+  v_limit integer := 10;
+  v_used integer := 0;
+  v_month date := date_trunc('month',now())::date;
+begin
+  if v_user_id is null then raise exception 'authentication required'; end if;
+  if not public.has_org_permission(p_organization_id,'ai.use') then raise exception 'permission denied'; end if;
+  select plan_key,generations_limit into v_plan,v_limit
+  from public.billing_subscriptions
+  where organization_id=p_organization_id and status='active'
+    and (current_period_end is null or current_period_end > now())
+  for update;
+  if not found then v_plan := 'free'; v_limit := 10; end if;
+  if v_limit < 0 then
+    return jsonb_build_object('allowed',true,'plan',v_plan,'limit',-1,'used',0,'remaining',-1);
+  end if;
+  insert into public.ai_generation_usage(organization_id,usage_month,generation_count)
+  values(p_organization_id,v_month,0)
+  on conflict (organization_id,usage_month) do nothing;
+  select generation_count into v_used from public.ai_generation_usage
+  where organization_id=p_organization_id and usage_month=v_month for update;
+  if v_used >= v_limit then
+    return jsonb_build_object('allowed',false,'plan',v_plan,'limit',v_limit,'used',v_used,'remaining',0);
+  end if;
+  update public.ai_generation_usage set generation_count=generation_count+1,updated_at=now()
+  where organization_id=p_organization_id and usage_month=v_month;
+  return jsonb_build_object('allowed',true,'plan',v_plan,'limit',v_limit,'used',v_used+1,'remaining',greatest(v_limit-v_used-1,0));
+end;
+$$;
+
+create or replace function public.release_ai_generation(p_organization_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path=''
+as $$
+begin
+  if auth.uid() is null then raise exception 'authentication required'; end if;
+  if not public.has_org_permission(p_organization_id,'ai.use') then raise exception 'permission denied'; end if;
+  update public.ai_generation_usage
+  set generation_count=greatest(generation_count-1,0),updated_at=now()
+  where organization_id=p_organization_id and usage_month=date_trunc('month',now())::date;
+end;
+$$;
+revoke all on function public.consume_ai_generation(uuid) from public;
+revoke all on function public.release_ai_generation(uuid) from public;
+grant execute on function public.consume_ai_generation(uuid) to authenticated;
+grant execute on function public.release_ai_generation(uuid) to authenticated;
+
+-- The webhook calls this function only after independently verifying the Mercado Pago payment.
+-- Event insertion and entitlement activation are atomic and idempotent.
+create or replace function public.activate_billing_payment(
+  p_billing_payment_id uuid,
+  p_provider_payment_id text,
+  p_amount_cents integer
+) returns jsonb
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_payment public.billing_payments%rowtype;
+  v_period_start timestamptz;
+  v_period_end timestamptz;
+  v_months integer;
+  v_plan_limits record;
+  v_inserted integer;
+begin
+  if auth.role() <> 'service_role' then raise exception 'service role required'; end if;
+  select * into v_payment from public.billing_payments
+    where id=p_billing_payment_id for update;
+  if not found then raise exception 'billing payment not found'; end if;
+  if v_payment.amount_cents <> p_amount_cents then raise exception 'amount mismatch'; end if;
+  if v_payment.status='approved' and v_payment.provider_payment_id=p_provider_payment_id then
+    return jsonb_build_object('activated',false,'duplicate',true);
+  end if;
+
+  insert into public.billing_payment_events(billing_payment_id,provider_payment_id,amount_cents,status)
+  values(v_payment.id,p_provider_payment_id,p_amount_cents,'approved')
+  on conflict(provider_payment_id) do nothing;
+  get diagnostics v_inserted = row_count;
+  if v_inserted=0 then return jsonb_build_object('activated',false,'duplicate',true); end if;
+
+  v_months := case v_payment.billing_period
+    when 'monthly' then 1 when 'quarterly' then 3 when 'annual' then 12 else 1 end;
+  select current_period_end into v_period_end
+  from public.billing_subscriptions where organization_id=v_payment.organization_id for update;
+  v_period_start := greatest(now(),coalesce(v_period_end,now()));
+  v_period_end := v_period_start + make_interval(months => v_months);
+  select generations,brands into v_plan_limits from (
+    values ('starter',100,1),('pro',300,3),('business',1000,10)
+  ) as plan_limits(plan_key,generations,brands)
+  where plan_key=v_payment.plan_key;
+
+  update public.billing_payments set status='approved',provider_payment_id=p_provider_payment_id,
+    approved_at=now(),updated_at=now() where id=v_payment.id;
+  insert into public.billing_subscriptions(
+    organization_id,plan_key,billing_period,status,provider,provider_subscription_id,
+    current_period_start,current_period_end,generations_limit,brands_limit,is_developer_grant,updated_at
+  ) values (
+    v_payment.organization_id,v_payment.plan_key,v_payment.billing_period,'active','mercadopago',
+    v_payment.provider_subscription_id,v_period_start,v_period_end,
+    v_plan_limits.generations,v_plan_limits.brands,false,now()
+  )
+  on conflict(organization_id) do update set
+    plan_key=excluded.plan_key,billing_period=excluded.billing_period,status='active',
+    provider='mercadopago',provider_subscription_id=excluded.provider_subscription_id,
+    current_period_start=excluded.current_period_start,current_period_end=excluded.current_period_end,
+    generations_limit=excluded.generations_limit,brands_limit=excluded.brands_limit,
+    is_developer_grant=false,updated_at=now();
+
+  insert into public.audit_logs(organization_id,actor_user_id,action,resource_type,resource_id,metadata)
+  values(v_payment.organization_id,v_payment.user_id,'billing.subscription_activated','subscription',
+    v_payment.organization_id::text,jsonb_build_object('payment_id',v_payment.id,'provider_payment_id',p_provider_payment_id,
+      'plan',v_payment.plan_key,'period',v_payment.billing_period,'amount_cents',p_amount_cents));
+  return jsonb_build_object('activated',true,'period_end',v_period_end);
+end;
+$$;
+revoke all on function public.activate_billing_payment(uuid,text,integer) from public,anon,authenticated;
+grant execute on function public.activate_billing_payment(uuid,text,integer) to service_role;
