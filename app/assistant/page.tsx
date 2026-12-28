@@ -29,6 +29,7 @@ export default async function AssistantPage() {
         <nav className="navigation" aria-label="Navegação principal">
           <Link className="nav-link" href="/dashboard"><span>⌂</span> Visão geral</Link>
           <Link className="nav-link active" href="/assistant"><span>✳</span> Inteligência central</Link>
+          <Link className="nav-link" href="/plans"><span>◇</span> Planos e cobrança</Link>
           <Link className="nav-link" href="/team"><span>♧</span> Equipe e permissões</Link>
         </nav>
         <div className="sidebar-bottom"><div className="plan-card"><div className="plan-topline"><span className="plan-dot"/> CONTA ATIVA</div><p>{organization.name}</p><span className="plan-note">Perfil: {membership.role}</span></div></div>
