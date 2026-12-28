@@ -193,3 +193,14 @@ revoke all on function public.check_ai_plan_allowance(uuid) from public;
 revoke all on function public.record_ai_generation(uuid) from public;
 grant execute on function public.check_ai_plan_allowance(uuid) to authenticated;
 grant execute on function public.record_ai_generation(uuid) to authenticated;
+
+create table if not exists public.billing_payment_events (
+  id uuid primary key default gen_random_uuid(),
+  billing_payment_id uuid not null references public.billing_payments(id) on delete cascade,
+  provider_payment_id text not null unique,
+  amount_cents integer not null check (amount_cents > 0),
+  status text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.billing_payment_events enable row level security;
+revoke all on public.billing_payment_events from anon, authenticated;
