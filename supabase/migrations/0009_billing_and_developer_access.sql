@@ -31,7 +31,7 @@ create table if not exists public.billing_payments (
   provider_payment_id text unique,
   provider_subscription_id text,
   checkout_url text,
-  status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled','refunded','expired')),
+  status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled','refunded','charged_back','expired')),
   approved_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -57,6 +57,17 @@ create index if not exists developer_access_codes_expiry_idx
 alter table public.billing_subscriptions enable row level security;
 alter table public.billing_payments enable row level security;
 alter table public.developer_access_codes enable row level security;
+
+insert into public.permissions(key,description) values
+  ('billing.view','Visualizar plano, pagamentos e situação da cobrança da organização'),
+  ('billing.manage','Contratar, alterar e gerenciar a cobrança da organização')
+on conflict (key) do update set description=excluded.description;
+
+insert into public.role_permissions(role,permission_key) values
+  ('owner','billing.view'),('owner','billing.manage'),
+  ('admin','billing.view'),('admin','billing.manage'),
+  ('manager','billing.view')
+on conflict (role,permission_key) do nothing;
 
 drop policy if exists "Billing viewers can read organization subscription" on public.billing_subscriptions;
 create policy "Billing viewers can read organization subscription"
@@ -336,7 +347,6 @@ $$;
 revoke all on function public.activate_billing_payment(uuid,text,integer) from public,anon,authenticated;
 grant execute on function public.activate_billing_payment(uuid,text,integer) to service_role;
 
--- Separate monthly strategy quota. FREE has 10 content generations AND 10 strategic analyses.
 alter table public.billing_subscriptions
   add column if not exists strategies_limit integer not null default 10 check (strategies_limit >= -1);
 
@@ -351,10 +361,7 @@ alter table public.ai_strategy_usage enable row level security;
 revoke all on public.ai_strategy_usage from anon, authenticated;
 
 create or replace function public.consume_ai_strategy(p_organization_id uuid)
-returns jsonb
-language plpgsql
-security definer
-set search_path=''
+returns jsonb language plpgsql security definer set search_path=''
 as $$
 declare
   v_plan text := 'free';
@@ -372,13 +379,10 @@ begin
   if not found then v_plan := 'free'; v_limit := 10; end if;
   if v_limit < 0 then return jsonb_build_object('allowed',true,'plan',v_plan,'limit',-1,'used',0,'remaining',-1); end if;
   insert into public.ai_strategy_usage(organization_id,usage_month,strategy_count)
-  values(p_organization_id,v_month,0)
-  on conflict (organization_id,usage_month) do nothing;
+  values(p_organization_id,v_month,0) on conflict (organization_id,usage_month) do nothing;
   select strategy_count into v_used from public.ai_strategy_usage
   where organization_id=p_organization_id and usage_month=v_month for update;
-  if v_used >= v_limit then
-    return jsonb_build_object('allowed',false,'plan',v_plan,'limit',v_limit,'used',v_used,'remaining',0);
-  end if;
+  if v_used >= v_limit then return jsonb_build_object('allowed',false,'plan',v_plan,'limit',v_limit,'used',v_used,'remaining',0); end if;
   update public.ai_strategy_usage set strategy_count=strategy_count+1,updated_at=now()
   where organization_id=p_organization_id and usage_month=v_month;
   return jsonb_build_object('allowed',true,'plan',v_plan,'limit',v_limit,'used',v_used+1,'remaining',greatest(v_limit-v_used-1,0));
@@ -386,16 +390,12 @@ end;
 $$;
 
 create or replace function public.release_ai_strategy(p_organization_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path=''
+returns void language plpgsql security definer set search_path=''
 as $$
 begin
   if auth.uid() is null then raise exception 'authentication required'; end if;
   if not public.has_org_permission(p_organization_id,'ai.use') then raise exception 'permission denied'; end if;
-  update public.ai_strategy_usage
-  set strategy_count=greatest(strategy_count-1,0),updated_at=now()
+  update public.ai_strategy_usage set strategy_count=greatest(strategy_count-1,0),updated_at=now()
   where organization_id=p_organization_id and usage_month=date_trunc('month',now())::date;
 end;
 $$;
@@ -403,3 +403,7 @@ revoke all on function public.consume_ai_strategy(uuid) from public;
 revoke all on function public.release_ai_strategy(uuid) from public;
 grant execute on function public.consume_ai_strategy(uuid) to authenticated;
 grant execute on function public.release_ai_strategy(uuid) to authenticated;
+
+alter table public.billing_payments drop constraint if exists billing_payments_status_check;
+alter table public.billing_payments add constraint billing_payments_status_check
+  check (status in ('pending','approved','rejected','cancelled','refunded','charged_back','expired'));
