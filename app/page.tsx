@@ -79,7 +79,7 @@ export default function Home() {
               <h2>Vamos entender o seu negócio?</h2>
               <p>Conte à MARKETIA.AI sobre sua empresa, seus objetivos e seus desafios. A partir disso, a inteligência central poderá estruturar um plano de ação.</p>
             </div>
-            <a className="primary-button" href="mailto:contato@marketia.ai?subject=Quero%20iniciar%20o%20diagn%C3%B3stico">Conhecer o diagnóstico <span>↗</span></a>
+            <a className="primary-button" href="#assistentes">Conhecer as áreas de atuação <span>↗</span></a>
           </section>
 
           <section className="section-block">
