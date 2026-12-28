@@ -1,5 +1,3 @@
-import type { SpecialistId } from "@/lib/ai/specialists";
-
 type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 export class AIProviderError extends Error {
@@ -13,7 +11,7 @@ export function isAIProviderConfigured() {
   return Boolean(process.env.AI_PROVIDER_API_KEY && process.env.AI_MODEL);
 }
 
-export async function generateAIResponse(messages: ChatMessage[], specialists: SpecialistId[]) {
+export async function generateAIResponse(messages: ChatMessage[]) {
   const apiKey = process.env.AI_PROVIDER_API_KEY;
   const model = process.env.AI_MODEL;
   if (!apiKey || !model) throw new AIProviderError("O provedor de IA ainda não foi configurado.");
@@ -44,7 +42,12 @@ export async function generateAIResponse(messages: ChatMessage[], specialists: S
         ? "O provedor de IA está temporariamente indisponível."
         : "A configuração do provedor de IA precisa ser verificada.");
   }
-  const payload: unknown = await response.json();
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new AIProviderError("O provedor retornou uma resposta inválida.");
+  }
   if (!payload || typeof payload !== "object" || !("choices" in payload)) {
     throw new AIProviderError("O provedor retornou uma resposta em formato inesperado.");
   }
