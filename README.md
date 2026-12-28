@@ -26,7 +26,7 @@ Ainda não implementado: orquestrador de IA, especialistas conectados a modelos,
 ## Configuração do Supabase
 
 1. Crie um projeto Supabase.
-2. Abra o SQL Editor do projeto e execute `supabase/migrations/0001_foundation.sql`.
+2. Abra o SQL Editor do projeto e execute, nesta ordem, `0001_foundation.sql`, `0002_team_management.sql`, `0003_team_directory.sql` e `0004_ai_core.sql`.
 3. Em Authentication > URL Configuration, configure a URL local `http://localhost:3000` e adicione `http://localhost:3000/auth/callback` às URLs permitidas.
 4. Em Project Settings > API, copie a Project URL e a publishable key.
 5. Copie `.env.example` para `.env.local` e preencha as duas variáveis.
@@ -71,4 +71,4 @@ Configure `AI_PROVIDER_API_KEY`, `AI_MODEL` e, opcionalmente, `AI_PROVIDER_BASE_
 
 A rota `POST /api/ai/chat` recebe `organizationId`, `message` e opcionalmente `conversationId`. O provedor externo ainda precisa ser configurado para habilitar respostas reais. Sem essas variáveis, a rota retorna um aviso de configuração e não simula uma resposta de IA.
 
-Execute também `supabase/migrations/0004_ai_core.sql` no SQL Editor do Supabase antes de usar o histórico e o limite de requisições.
+As migrações devem ser aplicadas na ordem indicada acima antes de usar autenticação, equipes e histórico de IA.
