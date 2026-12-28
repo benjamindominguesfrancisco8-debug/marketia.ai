@@ -1,0 +1,132 @@
+-- MARKETIA.AI — billing, subscriptions, payments and one-time developer access.
+create table if not exists public.billing_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null unique references public.organizations(id) on delete cascade,
+  plan_key text not null check (plan_key in ('free','starter','pro','business')),
+  billing_period text not null check (billing_period in ('free','monthly','quarterly','annual','developer')),
+  status text not null check (status in ('active','pending','past_due','canceled','expired')),
+  provider text check (provider in ('mercadopago','developer','manual')),
+  provider_subscription_id text,
+  current_period_start timestamptz not null default now(),
+  current_period_end timestamptz,
+  generations_limit integer not null check (generations_limit >= -1),
+  brands_limit integer not null check (brands_limit >= -1),
+  is_developer_grant boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists billing_subscriptions_status_end_idx
+  on public.billing_subscriptions(status,current_period_end);
+
+create table if not exists public.billing_payments (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete restrict,
+  plan_key text not null check (plan_key in ('starter','pro','business')),
+  billing_period text not null check (billing_period in ('monthly','quarterly','annual')),
+  amount_cents integer not null check (amount_cents > 0),
+  currency text not null default 'BRL' check (currency = 'BRL'),
+  provider text not null default 'mercadopago' check (provider = 'mercadopago'),
+  external_reference uuid not null unique default gen_random_uuid(),
+  provider_payment_id text unique,
+  checkout_url text,
+  status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled','refunded','expired')),
+  approved_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists billing_payments_org_created_idx
+  on public.billing_payments(organization_id,created_at desc);
+create index if not exists billing_payments_status_created_idx
+  on public.billing_payments(status,created_at);
+
+create table if not exists public.developer_access_codes (
+  id uuid primary key default gen_random_uuid(),
+  code_hash text not null unique,
+  created_by uuid references auth.users(id) on delete set null,
+  expires_at timestamptz not null,
+  redeemed_at timestamptz,
+  redeemed_by uuid references auth.users(id) on delete set null,
+  organization_id uuid references public.organizations(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists developer_access_codes_expiry_idx
+  on public.developer_access_codes(expires_at) where redeemed_at is null;
+
+alter table public.billing_subscriptions enable row level security;
+alter table public.billing_payments enable row level security;
+alter table public.developer_access_codes enable row level security;
+
+drop policy if exists "Billing viewers can read organization subscription" on public.billing_subscriptions;
+create policy "Billing viewers can read organization subscription"
+on public.billing_subscriptions for select to authenticated
+using (public.has_org_permission(organization_id,'billing.view'));
+
+drop policy if exists "Billing viewers can read organization payments" on public.billing_payments;
+create policy "Billing viewers can read organization payments"
+on public.billing_payments for select to authenticated
+using (public.has_org_permission(organization_id,'billing.view'));
+
+-- Developer codes are intentionally inaccessible through the client Data API.
+revoke all on public.developer_access_codes from anon, authenticated;
+revoke all on public.billing_subscriptions from anon;
+revoke all on public.billing_payments from anon;
+
+create or replace function public.redeem_developer_access_code(
+  p_code_hash text,
+  p_organization_id uuid
+) returns jsonb
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_user_id uuid := (select auth.uid());
+  v_code public.developer_access_codes%rowtype;
+begin
+  if v_user_id is null then raise exception 'authentication required'; end if;
+  if p_code_hash is null or char_length(p_code_hash) <> 64 then raise exception 'invalid code'; end if;
+  if not exists (
+    select 1 from public.organization_members
+    where organization_id=p_organization_id and user_id=v_user_id and role in ('owner','admin')
+  ) then raise exception 'only organization owners and admins can redeem developer access'; end if;
+
+  select * into v_code
+  from public.developer_access_codes
+  where code_hash=p_code_hash and redeemed_at is null and expires_at > now()
+  for update;
+
+  if not found then raise exception 'code is invalid, expired or already used'; end if;
+
+  update public.developer_access_codes
+  set redeemed_at=now(), redeemed_by=v_user_id, organization_id=p_organization_id
+  where id=v_code.id;
+
+  insert into public.billing_subscriptions(
+    organization_id,plan_key,billing_period,status,provider,
+    current_period_start,current_period_end,generations_limit,brands_limit,is_developer_grant
+  ) values (
+    p_organization_id,'business','developer','active','developer',
+    now(),null,-1,-1,true
+  )
+  on conflict (organization_id) do update set
+    plan_key='business',
+    billing_period='developer',
+    status='active',
+    provider='developer',
+    current_period_start=now(),
+    current_period_end=null,
+    generations_limit=-1,
+    brands_limit=-1,
+    is_developer_grant=true,
+    updated_at=now();
+
+  insert into public.audit_logs(organization_id,actor_user_id,action,resource_type,resource_id,metadata)
+  values(p_organization_id,v_user_id,'developer.access_redeemed','subscription',p_organization_id::text,
+    jsonb_build_object('code_id',v_code.id));
+
+  return jsonb_build_object('success',true,'plan','business','developer_access',true);
+end;
+$$;
+revoke all on function public.redeem_developer_access_code(text,uuid) from public;
+grant execute on function public.redeem_developer_access_code(text,uuid) to authenticated;
