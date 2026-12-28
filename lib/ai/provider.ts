@@ -56,7 +56,7 @@ export async function generateAIResponse(messages: ChatMessage[]) {
     .filter((message) => message.role !== "system")
     .map((message) => ({
       role: message.role,
-      content: [{ type: "input_text", text: message.content }],
+      content: message.content,
     }));
 
   let response: Response;
@@ -73,6 +73,7 @@ export async function generateAIResponse(messages: ChatMessage[]) {
         instructions,
         input,
         max_output_tokens: 1800,
+        store: false,
       }),
       signal: AbortSignal.timeout(45000),
     });
