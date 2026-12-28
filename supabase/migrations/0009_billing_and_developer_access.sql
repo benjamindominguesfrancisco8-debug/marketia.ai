@@ -29,6 +29,7 @@ create table if not exists public.billing_payments (
   provider text not null default 'mercadopago' check (provider = 'mercadopago'),
   external_reference uuid not null unique default gen_random_uuid(),
   provider_payment_id text unique,
+  provider_subscription_id text,
   checkout_url text,
   status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled','refunded','expired')),
   approved_at timestamptz,
@@ -130,3 +131,65 @@ end;
 $$;
 revoke all on function public.redeem_developer_access_code(text,uuid) from public;
 grant execute on function public.redeem_developer_access_code(text,uuid) to authenticated;
+
+-- Monthly generation accounting. The chat API checks the allowance before invoking the model.
+create table if not exists public.ai_generation_usage (
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  usage_month date not null,
+  generation_count integer not null default 0 check (generation_count >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (organization_id, usage_month)
+);
+alter table public.ai_generation_usage enable row level security;
+revoke all on public.ai_generation_usage from anon, authenticated;
+
+create or replace function public.check_ai_plan_allowance(p_organization_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_user_id uuid := (select auth.uid());
+  v_plan text := 'free';
+  v_limit integer := 10;
+  v_used integer := 0;
+  v_month date := date_trunc('month',now())::date;
+begin
+  if v_user_id is null then raise exception 'authentication required'; end if;
+  if not public.has_org_permission(p_organization_id,'ai.use') then raise exception 'permission denied'; end if;
+  select plan_key,generations_limit into v_plan,v_limit
+  from public.billing_subscriptions
+  where organization_id=p_organization_id and status='active'
+    and (current_period_end is null or current_period_end > now())
+  limit 1;
+  if not found then v_plan := 'free'; v_limit := 10; end if;
+  if v_limit < 0 then return jsonb_build_object('allowed',true,'plan',v_plan,'limit',-1,'used',0,'remaining',-1); end if;
+  select generation_count into v_used from public.ai_generation_usage
+    where organization_id=p_organization_id and usage_month=v_month;
+  v_used := coalesce(v_used,0);
+  return jsonb_build_object('allowed',v_used < v_limit,'plan',v_plan,'limit',v_limit,'used',v_used,'remaining',greatest(v_limit-v_used,0));
+end;
+$$;
+
+create or replace function public.record_ai_generation(p_organization_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_user_id uuid := (select auth.uid());
+begin
+  if v_user_id is null then raise exception 'authentication required'; end if;
+  if not public.has_org_permission(p_organization_id,'ai.use') then raise exception 'permission denied'; end if;
+  insert into public.ai_generation_usage(organization_id,usage_month,generation_count)
+  values(p_organization_id,date_trunc('month',now())::date,1)
+  on conflict (organization_id,usage_month) do update
+    set generation_count=public.ai_generation_usage.generation_count+1,updated_at=now();
+end;
+$$;
+revoke all on function public.check_ai_plan_allowance(uuid) from public;
+revoke all on function public.record_ai_generation(uuid) from public;
+grant execute on function public.check_ai_plan_allowance(uuid) to authenticated;
+grant execute on function public.record_ai_generation(uuid) to authenticated;
