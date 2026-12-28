@@ -31,7 +31,7 @@ create table if not exists public.billing_payments (
   provider_payment_id text unique,
   provider_subscription_id text,
   checkout_url text,
-  status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled','refunded','expired')),
+  status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled','refunded','charged_back','expired')),
   approved_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -392,3 +392,7 @@ revoke all on function public.consume_ai_strategy(uuid) from public;
 revoke all on function public.release_ai_strategy(uuid) from public;
 grant execute on function public.consume_ai_strategy(uuid) to authenticated;
 grant execute on function public.release_ai_strategy(uuid) to authenticated;
+
+alter table public.billing_payments drop constraint if exists billing_payments_status_check;
+alter table public.billing_payments add constraint billing_payments_status_check
+  check (status in ('pending','approved','rejected','cancelled','refunded','charged_back','expired'));
