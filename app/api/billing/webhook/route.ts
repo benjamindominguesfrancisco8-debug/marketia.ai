@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const charge = await chargeResponse.json();
     providerSubscriptionId = String(charge.preapproval_id || "");
     if (!providerSubscriptionId || !charge.payment?.id) return NextResponse.json({ received: true });
-    if (!["approved", "refunded", "charged_back"].includes(String(charge.payment.status))) return NextResponse.json({ received: true, paymentStatus: charge.payment.status });
+    
     providerPaymentId = String(charge.payment.id);
   } else {
     providerSubscriptionId = dataId;
@@ -65,6 +65,13 @@ export async function POST(request: Request) {
         updated_at: new Date().toISOString(),
       }).eq("organization_id", relatedPayment.organization_id).eq("provider", "mercadopago");
       return NextResponse.json({ received: true });
+    }
+    if (subscriptionData.status === "authorized") {
+      await admin.from("billing_subscriptions").update({
+        status: "pending",
+        updated_at: new Date().toISOString(),
+      }).eq("organization_id", relatedPayment.organization_id)
+        .eq("provider", "mercadopago").eq("status", "past_due");
     }
     if (subscriptionData.status !== "authorized") return NextResponse.json({ received: true });
     const chargesResponse = await fetch(`https://api.mercadopago.com/authorized_payments/search?preapproval_id=${encodeURIComponent(dataId)}&limit=15&offset=0`, {
