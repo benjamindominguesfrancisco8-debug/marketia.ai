@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const dataId = url.searchParams.get("data.id") || body?.data?.id?.toString();
   const topic = url.searchParams.get("type") || body?.type;
-  if (!dataId || !["payment", "subscription_preapproval"].includes(String(topic))) return NextResponse.json({ received: true });
+  if (!dataId || !["payment", "subscription_preapproval", "subscription_authorized_payment"].includes(String(topic))) return NextResponse.json({ received: true });
   if (!validSignature(request.headers.get("x-signature"), request.headers.get("x-request-id"), dataId, secret)) {
     return NextResponse.json({ error: "Assinatura inválida." }, { status: 401 });
   }
@@ -38,6 +38,16 @@ export async function POST(request: Request) {
 
   if (topic === "payment") {
     providerPaymentId = dataId;
+  } else if (topic === "subscription_authorized_payment") {
+    const chargeResponse = await fetch(`https://api.mercadopago.com/authorized_payments/${encodeURIComponent(dataId)}`, {
+      headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(15000),
+    });
+    if (!chargeResponse.ok) return NextResponse.json({ error: "Não foi possível consultar a cobrança recorrente." }, { status: 502 });
+    const charge = await chargeResponse.json();
+    providerSubscriptionId = String(charge.preapproval_id || "");
+    if (!providerSubscriptionId || !charge.payment?.id) return NextResponse.json({ received: true });
+    if (charge.payment.status !== "approved") return NextResponse.json({ received: true, paymentStatus: charge.payment.status });
+    providerPaymentId = String(charge.payment.id);
   } else {
     providerSubscriptionId = dataId;
     const subscriptionResponse = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(dataId)}`, {
