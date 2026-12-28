@@ -77,7 +77,7 @@ function normalize(value: string) {
     .trim();
 }
 
-const strategyTerms = ["estrategia", "estrategico", "plano de marketing", "planejamento estrategico", "diagnostico", "posicionamento", "proposta de valor", "publico alvo", "concorrencia", "concorrente", "pesquisa de mercado", "crescimento", "go to market", "oportunidade de mercado", "analise de mercado"];
+const strategyTerms = ["estrategia", "estrategias", "estrategico", "estrategicos", "plano de marketing", "planejamento estrategico", "diagnostico", "posicionamento", "proposta de valor", "publico alvo", "concorrencia", "concorrente", "pesquisa de mercado", "crescimento", "go to market", "oportunidade de mercado", "analise de mercado"];
 
 export function isStrategyRequest(message: string) {
   const normalized = " " + normalize(message) + " ";
