@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { calculatePriceCents, formatBRL, PLAN_CATALOG, type BillingPeriod, type PlanKey, type PaymentMethod } from "@/lib/billing/plans";
+import { calculatePriceCents, formatBRL, FREE_PLAN, PLAN_CATALOG, type BillingPeriod, type PlanKey, type PaymentMethod } from "@/lib/billing/plans";
 
 export default function BillingClient({ organizationId, currentPlan }: { organizationId: string; currentPlan: string | null }) {
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
@@ -57,6 +57,7 @@ export default function BillingClient({ organizationId, currentPlan }: { organiz
       </div>
     </div>
     <div className="billing-plans">
+      <article className="billing-plan free-plan"><span className="section-kicker">FREE</span><div className="billing-price">R$ 0,00<small>/mês</small></div><p className="billing-equivalent">Comece sem cadastrar pagamento</p><ul>{FREE_PLAN.features.map((feature) => <li key={feature}>{feature}</li>)}</ul><span className="free-plan-note">Plano gratuito disponível para todas as contas.</span></article>
       {(Object.keys(PLAN_CATALOG) as PlanKey[]).map((key) => {
         const plan = PLAN_CATALOG[key];
         const price = calculatePriceCents(key, period);
