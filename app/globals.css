@@ -138,3 +138,64 @@ h1 span { color: #ad91f2; }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+
+/* Authentication and first-run onboarding */
+.auth-shell{min-height:100vh;display:grid;grid-template-columns:minmax(420px,1fr) minmax(420px,1fr);background:#0b0913}
+.auth-panel{width:min(480px,100%);justify-self:center;padding:48px 36px;display:flex;flex-direction:column;justify-content:center}
+.auth-brand{padding:0;margin-bottom:65px}
+.auth-heading h1{font:800 clamp(34px,4vw,48px)/1.12 Manrope,sans-serif;letter-spacing:-.05em;margin:16px 0}
+.auth-heading h1 span,.onboarding-content h1 span{color:#ad91f2}
+.auth-heading>p,.onboarding-intro{color:#9a96a9;font-size:13px;line-height:1.8;max-width:420px}
+.auth-form-wrap{margin-top:30px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#15121f;border:1px solid var(--line);border-radius:9px}
+.auth-tabs button{border:0;border-radius:6px;background:transparent;color:#918b9f;padding:10px;cursor:pointer;font-size:12px}
+.auth-tabs button.selected{background:#2b2140;color:#e9e0ff}
+.auth-form{display:grid;gap:15px;margin-top:22px}
+.auth-form label,.onboarding-form label{display:grid;gap:8px;color:#c9c4d2;font-size:11px;font-weight:600}
+.auth-form input,.onboarding-form input,.onboarding-form select,.onboarding-form textarea{width:100%;border:1px solid #343041;border-radius:8px;background:#12101b;color:#f6f4fb;padding:12px 13px;font:400 12px "DM Sans",sans-serif;outline:none}
+.auth-form input:focus,.onboarding-form input:focus,.onboarding-form select:focus,.onboarding-form textarea:focus{border-color:#9d7be7;box-shadow:0 0 0 3px #9d7be71c}
+.auth-form input::placeholder,.onboarding-form input::placeholder,.onboarding-form textarea::placeholder{color:#6f6a7d}
+.auth-submit{width:100%;justify-content:space-between;margin-top:5px;cursor:pointer}
+.auth-submit:disabled,.onboarding-form button:disabled{opacity:.6;cursor:wait}
+.form-message{font-size:11px;line-height:1.6;padding:10px 12px;border-radius:8px}
+.form-message.error{background:#3a1d29;color:#ffbdc8;border:1px solid #653345}
+.form-message.success{background:#173326;color:#b9f0ce;border:1px solid #285b40}
+.auth-switch{font-size:11px;color:#918b9f;text-align:center;margin-top:18px}
+.auth-switch button{border:0;background:none;color:#c2aaff;font:600 11px "DM Sans",sans-serif;cursor:pointer}
+.auth-legal{margin-top:35px;color:#666174;font-size:9px;line-height:1.7}
+.auth-aside{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:60px clamp(35px,7vw,100px);border-left:1px solid var(--line);background:radial-gradient(ellipse at 50% 48%,#382750 0%,#1b1428 34%,#100d19 72%)}
+.auth-glow{position:absolute;width:480px;height:480px;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #a78bfa24;border-radius:50%;box-shadow:0 0 0 55px #a78bfa08,0 0 0 110px #a78bfa05}
+.auth-aside-content{position:relative;max-width:500px}
+.auth-aside-content h2{font:800 clamp(27px,3vw,40px)/1.2 Manrope,sans-serif;letter-spacing:-.04em;margin:22px 0 14px}
+.auth-aside-content h2 span{color:#b69aff}
+.auth-aside-content p{color:#aaa2b8;font-size:12px;line-height:1.8;max-width:410px}
+.auth-specialties{display:flex;flex-wrap:wrap;gap:8px;margin-top:27px}
+.auth-specialties span{padding:9px 12px;border:1px solid #59456f;border-radius:30px;background:#211a30;color:#d2c4e7;font-size:10px}
+.auth-aside-footer{position:absolute;bottom:28px;left:clamp(35px,7vw,100px);color:#746b83;font-size:9px;letter-spacing:.13em}
+.onboarding-shell{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#241a36 0%,#0b0913 55%)}
+.onboarding-header{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,6vw,90px);border-bottom:1px solid var(--line)}
+.onboarding-header .brand{padding:0}
+.onboarding-step{color:#817990;font-size:9px;letter-spacing:.12em}
+.onboarding-content{width:min(780px,calc(100% - 36px));margin:0 auto;padding:65px 0 80px}
+.onboarding-content h1{font:800 clamp(31px,4vw,44px)/1.15 Manrope,sans-serif;letter-spacing:-.045em;margin:15px 0}
+.onboarding-intro{max-width:640px;margin-bottom:30px}
+.onboarding-form{padding:25px;border:1px solid var(--line);border-radius:14px;background:#11101a}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.onboarding-form select{appearance:auto}
+.onboarding-form textarea{resize:vertical;min-height:105px}
+.full-field{grid-column:1/-1}
+.onboarding-submit-row{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:22px;padding-top:19px;border-top:1px solid var(--line)}
+.onboarding-submit-row p{margin:0;color:#858094;font-size:10px}
+.completed-pill,.module-status{color:#c7b2f2;font-size:9px;letter-spacing:.05em}
+.business-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.business-summary>div{padding:16px;border:1px solid var(--line);border-radius:10px;background:#11101a}
+.business-summary>div>span{display:block;color:#827c91;font-size:8px;letter-spacing:.12em;margin-bottom:9px}
+.business-summary strong{font-size:12px;font-weight:600;color:#e8e3ef}
+.business-summary p{margin:0;color:#aaa4b5;font-size:11px;line-height:1.7}
+.business-summary .summary-wide{grid-column:1/-1}
+.signout-button{margin-top:13px;padding:8px 5px;border:0;background:transparent;color:#9b94a8;font-size:10px;cursor:pointer}
+.signout-button:hover{color:#e7dcff}
+.module-status{display:block;margin-top:12px;color:#a58bd1}
+@media(max-width:800px){.auth-shell{grid-template-columns:1fr}.auth-panel{width:min(480px,100%);padding:35px 22px}.auth-brand{margin-bottom:45px}.auth-aside{display:none}.business-summary{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.onboarding-header{padding:0 17px}.onboarding-step{font-size:7px}.onboarding-content{padding-top:42px}.onboarding-form{padding:17px}.form-grid{grid-template-columns:1fr}.full-field{grid-column:auto}.onboarding-submit-row{align-items:stretch;flex-direction:column}.onboarding-submit-row .primary-button{margin:0}.business-summary{grid-template-columns:1fr}.business-summary .summary-wide{grid-column:auto}}
