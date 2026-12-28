@@ -77,6 +77,13 @@ function normalize(value: string) {
     .trim();
 }
 
+const strategyTerms = ["estrategia", "estrategias", "estrategico", "estrategicos", "plano de marketing", "planejamento estrategico", "diagnostico", "posicionamento", "proposta de valor", "publico alvo", "concorrencia", "concorrente", "pesquisa de mercado", "crescimento", "go to market", "oportunidade de mercado", "analise de mercado"];
+
+export function isStrategyRequest(message: string) {
+  const normalized = " " + normalize(message) + " ";
+  return strategyTerms.some((term) => normalized.includes(" " + normalize(term) + " "));
+}
+
 export function selectSpecialists(message: string): SpecialistId[] {
   const normalizedMessage = " " + normalize(message) + " ";
   const ranked = specialistRules
@@ -91,7 +98,9 @@ export function selectSpecialists(message: string): SpecialistId[] {
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score || a.index - b.index);
 
-  return ["strategy", ...ranked.slice(0, 2).map((item) => item.id)] as SpecialistId[];
+  const selected = ranked.slice(0, 2).map((item) => item.id);
+  if (isStrategyRequest(message)) return ["strategy", ...selected] as SpecialistId[];
+  return (selected.length ? selected : ["strategy"]) as SpecialistId[];
 }
 
 export function buildSpecialistContext(ids: SpecialistId[]) {
