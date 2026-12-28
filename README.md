@@ -36,14 +36,14 @@ Para configurar outro ambiente:
 3. Em Authentication > URL Configuration, configure a URL local `http://localhost:3000` e adicione `http://localhost:3000/auth/callback` às URLs permitidas.
 4. Copie a Project URL e a publishable key para o ambiente.
 
-## Configurar o Google Gemini
+## Configurar o OpenAI
 
-1. Crie uma chave de API no Google AI Studio.
+1. Crie uma chave de API no OpenAI Platform.
 2. Configure a chave somente como variável de ambiente do servidor.
-3. Use `AI_MODEL=gemini-3.8-flash` e `AI_PROVIDER_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`.
+3. Use `OPENAI_MODEL=gpt-6-luna` e `(endpoint fixo https://api.openai.com/v1/responses)=https://generativelanguage.googleapis.com/v1beta/openai`.
 4. Nunca coloque a chave em `NEXT_PUBLIC_*`, no navegador, em mensagens ou no GitHub.
 
-O adaptador usa o endpoint Chat Completions compatível com OpenAI da Gemini Developer API. Confirme disponibilidade, limites e condições atuais no painel do Google AI Studio antes de usar em produção.
+O adaptador usa o endpoint Responses API da OpenAI Responses API. Confirme disponibilidade, limites e condições atuais no painel do OpenAI Platform antes de usar em produção.
 
 ## Executar localmente
 
@@ -83,6 +83,6 @@ A fase inicial da inteligência central inclui:
 
 ### Variáveis de ambiente
 
-Configure `AI_PROVIDER_API_KEY`, `AI_MODEL` e, opcionalmente, `AI_PROVIDER_BASE_URL` no ambiente de execução. Não coloque essas credenciais em variáveis `NEXT_PUBLIC_*`, no navegador ou no GitHub.
+Configure `OPENAI_API_KEY`, `OPENAI_MODEL` e, opcionalmente, `(endpoint fixo https://api.openai.com/v1/responses)` no ambiente de execução. Não coloque essas credenciais em variáveis `NEXT_PUBLIC_*`, no navegador ou no GitHub.
 
 As rotas `POST /api/ai/chat` e `GET /api/ai/chat` enviam mensagens e consultam o histórico. O provedor externo precisa de uma chave válida para habilitar respostas reais. Sem essas variáveis, a rota retorna um aviso de configuração e não simula uma resposta de IA.
