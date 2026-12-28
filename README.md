@@ -28,11 +28,22 @@ Ainda não implementado: biblioteca de arquivos, memória híbrida, transcriçã
 
 ## Configuração do Supabase
 
+O banco já está provisionado no projeto conectado. As migrações `0001_foundation.sql` a `0004_ai_core.sql` foram aplicadas e verificadas.
+
+Para configurar outro ambiente:
 1. Crie um projeto Supabase.
-2. Abra o SQL Editor do projeto e execute, nesta ordem, `0001_foundation.sql`, `0002_team_management.sql`, `0003_team_directory.sql` e `0004_ai_core.sql`.
+2. Execute as migrações em ordem.
 3. Em Authentication > URL Configuration, configure a URL local `http://localhost:3000` e adicione `http://localhost:3000/auth/callback` às URLs permitidas.
-4. Em Project Settings > API, copie a Project URL e a publishable key.
-5. Copie `.env.example` para `.env.local` e preencha as duas variáveis.
+4. Copie a Project URL e a publishable key para o ambiente.
+
+## Configurar o Google Gemini
+
+1. Crie uma chave de API no Google AI Studio.
+2. Configure a chave somente como variável de ambiente do servidor.
+3. Use `AI_MODEL=gemini-3.8-flash` e `AI_PROVIDER_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`.
+4. Nunca coloque a chave em `NEXT_PUBLIC_*`, no navegador, em mensagens ou no GitHub.
+
+O adaptador usa o endpoint Chat Completions compatível com OpenAI da Gemini Developer API. Confirme disponibilidade, limites e condições atuais no painel do Google AI Studio antes de usar em produção.
 
 ## Executar localmente
 
@@ -63,15 +74,13 @@ npm run build
 A fase inicial da inteligência central inclui:
 - Seleção determinística de até três especialistas internos por intenção.
 - Contexto empresarial autorizado e histórico recente da conversa.
-- Camada de provedor compatível com Chat Completions, configurada somente no servidor.
+- Adaptador de provedor configurado somente no servidor, com Gemini como padrão inicial.
 - Persistência de conversas e mensagens com RLS por organização.
 - Limite inicial de 12 solicitações por usuário por minuto, validado no banco.
 - Respostas que distinguem dados conhecidos de hipóteses e não alegam ações externas não executadas.
 
-### Variáveis adicionais do servidor
+### Variáveis de ambiente
 
 Configure `AI_PROVIDER_API_KEY`, `AI_MODEL` e, opcionalmente, `AI_PROVIDER_BASE_URL` no ambiente de execução. Não coloque essas credenciais em variáveis `NEXT_PUBLIC_*`, no navegador ou no GitHub.
 
-As rotas `POST /api/ai/chat` e `GET /api/ai/chat` enviam mensagens e consultam o histórico. O provedor externo ainda precisa ser configurado para habilitar respostas reais. Sem essas variáveis, a rota retorna um aviso de configuração e não simula uma resposta de IA.
-
-As migrações devem ser aplicadas na ordem indicada acima antes de usar autenticação, equipes e histórico de IA.
+As rotas `POST /api/ai/chat` e `GET /api/ai/chat` enviam mensagens e consultam o histórico. O provedor externo precisa de uma chave válida para habilitar respostas reais. Sem essas variáveis, a rota retorna um aviso de configuração e não simula uma resposta de IA.
