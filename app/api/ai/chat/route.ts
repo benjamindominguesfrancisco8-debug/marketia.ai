@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { buildSpecialistContext, selectSpecialists, specialistCatalog } from "@/lib/ai/specialists";
+import { buildSpecialistContext, isStrategyRequest, selectSpecialists, specialistCatalog } from "@/lib/ai/specialists";
 import type { SpecialistId } from "@/lib/ai/specialists";
 import { generateAIResponse, getAIProviderConfigStatus } from "@/lib/ai/provider";
 
@@ -71,6 +71,22 @@ export async function POST(request: Request) {
     return jsonError("Você atingiu o limite temporário de solicitações. Aguarde um minuto.", 429);
   }
 
+  const strategyRequest = isStrategyRequest(message);
+  const { data: planAllowance, error: planError } = await supabase.rpc(
+    strategyRequest ? "consume_ai_strategy" : "consume_ai_generation",
+    { p_organization_id: organizationId },
+  );
+  if (planError || !planAllowance) return jsonError("Não foi possível validar o limite do seu plano.", 503);
+  if (planAllowance.allowed !== true) {
+    const kind = strategyRequest ? "estratégias" : "gerações de conteúdo";
+    return jsonError(`Você atingiu o limite de ${planAllowance.limit} ${kind} do plano ${String(planAllowance.plan).toUpperCase()} neste mês. Atualize seu plano para continuar.`, 402);
+  }
+  const releaseGeneration = async () => {
+    await supabase.rpc(strategyRequest ? "release_ai_strategy" : "release_ai_generation", {
+      p_organization_id: organizationId,
+    });
+  };
+
   if (!activeConversationId) {
     const { data: created, error } = await supabase
       .from("ai_conversations")
@@ -81,7 +97,7 @@ export async function POST(request: Request) {
       })
       .select("id")
       .single();
-    if (error || !created) return jsonError("Não foi possível iniciar uma conversa. Tente novamente.", 500);
+    if (error || !created) { await releaseGeneration(); return jsonError("Não foi possível iniciar uma conversa. Tente novamente.", 500); }
     activeConversationId = created.id;
   }
 
@@ -90,7 +106,7 @@ export async function POST(request: Request) {
     .select("segment,company_size,target_audience,primary_goal,main_challenge")
     .eq("organization_id", organizationId)
     .maybeSingle();
-  if (businessError) return jsonError("Não foi possível carregar o perfil do negócio. Verifique as permissões e tente novamente.", 503);
+  if (businessError) { await releaseGeneration(); return jsonError("Não foi possível carregar o perfil do negócio. Verifique as permissões e tente novamente.", 503); }
 
   const { data: history, error: historyError } = await supabase
     .from("ai_messages")
@@ -99,7 +115,7 @@ export async function POST(request: Request) {
     .eq("organization_id", organizationId)
     .order("created_at", { ascending: false })
     .limit(12);
-  if (historyError) return jsonError("Não foi possível carregar o contexto da conversa.", 503);
+  if (historyError) { await releaseGeneration(); return jsonError("Não foi possível carregar o contexto da conversa.", 503); }
 
   const specialistIds = selectSpecialists(message);
   const specialistContext = buildSpecialistContext(specialistIds);
@@ -172,6 +188,7 @@ export async function POST(request: Request) {
     const messageText = error instanceof Error
       ? error.message
       : "Falha inesperada ao consultar a inteligência.";
+    await releaseGeneration();
     return jsonError(messageText, 502);
   }
 
@@ -195,6 +212,7 @@ export async function POST(request: Request) {
   ]);
   if (saveError) {
     console.error("[MARKETIA.AI] Não foi possível salvar o histórico:", saveError.message);
+    await releaseGeneration();
     return jsonError("A resposta foi gerada, mas não foi possível salvar o histórico. Tente novamente.", 500);
   }
 

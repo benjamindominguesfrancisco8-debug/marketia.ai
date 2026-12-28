@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const charge = await chargeResponse.json();
     providerSubscriptionId = String(charge.preapproval_id || "");
     if (!providerSubscriptionId || !charge.payment?.id) return NextResponse.json({ received: true });
-    if (charge.payment.status !== "approved") return NextResponse.json({ received: true, paymentStatus: charge.payment.status });
+    
     providerPaymentId = String(charge.payment.id);
   } else {
     providerSubscriptionId = dataId;
@@ -58,13 +58,20 @@ export async function POST(request: Request) {
     const { data: relatedPayment } = await admin.from("billing_payments")
       .select("id,organization_id,billing_period,plan_key,provider_subscription_id")
       .eq("provider_subscription_id", dataId).maybeSingle();
-    if (!relatedPayment) return NextResponse.json({ received: true });
+    if (!relatedPayment) return NextResponse.json({ error: "Assinatura ainda não vinculada ao pedido local." }, { status: 503 });
     if (subscriptionData.status === "cancelled" || subscriptionData.status === "paused") {
       await admin.from("billing_subscriptions").update({
         status: subscriptionData.status === "cancelled" ? "canceled" : "past_due",
         updated_at: new Date().toISOString(),
       }).eq("organization_id", relatedPayment.organization_id).eq("provider", "mercadopago");
       return NextResponse.json({ received: true });
+    }
+    if (subscriptionData.status === "authorized") {
+      await admin.from("billing_subscriptions").update({
+        status: "pending",
+        updated_at: new Date().toISOString(),
+      }).eq("organization_id", relatedPayment.organization_id)
+        .eq("provider", "mercadopago").eq("status", "past_due");
     }
     if (subscriptionData.status !== "authorized") return NextResponse.json({ received: true });
     const chargesResponse = await fetch(`https://api.mercadopago.com/authorized_payments/search?preapproval_id=${encodeURIComponent(dataId)}&limit=15&offset=0`, {
@@ -90,7 +97,7 @@ export async function POST(request: Request) {
   else if (typeof paymentData.external_reference === "string") localPaymentQuery = localPaymentQuery.eq("external_reference", paymentData.external_reference);
   else return NextResponse.json({ received: true });
   const { data: localPayment, error } = await localPaymentQuery.maybeSingle();
-  if (error || !localPayment) return NextResponse.json({ received: true });
+  if (error || !localPayment) return NextResponse.json({ error: "Pagamento ainda não localizado no pedido local." }, { status: 503 });
 
   const amountCents = Math.round(Number(paymentData.transaction_amount) * 100);
   if (paymentData.currency_id !== "BRL" || amountCents !== localPayment.amount_cents) {
@@ -99,6 +106,16 @@ export async function POST(request: Request) {
   }
 
   const status = String(paymentData.status || "");
+  if (status === "refunded" || status === "charged_back") {
+    const now = new Date().toISOString();
+    await admin.from("billing_payments").update({
+      status, provider_payment_id: providerPaymentId, updated_at: now,
+    }).eq("id", localPayment.id);
+    await admin.from("billing_subscriptions").update({
+      status: "canceled", current_period_end: now, updated_at: now,
+    }).eq("organization_id", localPayment.organization_id).eq("provider", "mercadopago");
+    return NextResponse.json({ received: true, entitlementRevoked: true });
+  }
   if (status !== "approved") {
     const mapped = status === "rejected" ? "rejected" : status === "cancelled" ? "cancelled" : "pending";
     await admin.from("billing_payments").update({ status: mapped, provider_payment_id: providerPaymentId, updated_at: new Date().toISOString() }).eq("id", localPayment.id);
