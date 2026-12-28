@@ -63,6 +63,14 @@ export async function POST(request: Request) {
     if (error || !existing) return jsonError("Conversa não encontrada nesta organização.", 404);
   }
 
+  const { data: planAllowance, error: planError } = await supabase.rpc("check_ai_plan_allowance", {
+    p_organization_id: organizationId,
+  });
+  if (planError || !planAllowance) return jsonError("Não foi possível validar o limite do seu plano.", 503);
+  if (planAllowance.allowed !== true) {
+    return jsonError(`Você atingiu o limite de ${planAllowance.limit} gerações do plano ${String(planAllowance.plan).toUpperCase()} neste mês. Atualize seu plano para continuar.`, 402);
+  }
+
   const { data: withinLimit, error: limitError } = await supabase.rpc("consume_ai_request", {
     p_limit: 12,
   });
@@ -196,6 +204,13 @@ export async function POST(request: Request) {
   if (saveError) {
     console.error("[MARKETIA.AI] Não foi possível salvar o histórico:", saveError.message);
     return jsonError("A resposta foi gerada, mas não foi possível salvar o histórico. Tente novamente.", 500);
+  }
+
+  const { error: usageError } = await supabase.rpc("record_ai_generation", {
+    p_organization_id: organizationId,
+  });
+  if (usageError) {
+    console.error("[MARKETIA.AI] Falha ao registrar geração no plano:", usageError.message);
   }
 
   await supabase.from("ai_conversations")
