@@ -16,7 +16,8 @@ export async function generateAIResponse(messages: ChatMessage[]) {
   const model = process.env.AI_MODEL;
   if (!apiKey || !model) throw new AIProviderError("O provedor de IA ainda não foi configurado.");
 
-  const baseUrl = (process.env.AI_PROVIDER_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+  // Gemini Developer API exposes an OpenAI-compatible Chat Completions endpoint.
+  const baseUrl = (process.env.AI_PROVIDER_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/+$/, "");
   let response: Response;
   try {
     response = await fetch(`${baseUrl}/chat/completions`, {
