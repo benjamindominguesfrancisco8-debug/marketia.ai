@@ -2,7 +2,6 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
-type Specialist = { id: string; name: string };
 type Message = {
   id: string;
   sender_role: "user" | "assistant";
@@ -20,7 +19,6 @@ export default function AssistantChat({ organizationId }: { organizationId: stri
   const [loading, setLoading] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState("");
-  const [activeSpecialists, setActiveSpecialists] = useState<Specialist[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const loadConversations = useCallback(async () => {
@@ -50,7 +48,6 @@ export default function AssistantChat({ organizationId }: { organizationId: stri
       if (!response.ok) throw new Error(data.error || "Não foi possível abrir a conversa.");
       setConversationId(id);
       setMessages(data.messages || []);
-      setActiveSpecialists([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao abrir conversa.");
     } finally {
@@ -62,7 +59,6 @@ export default function AssistantChat({ organizationId }: { organizationId: stri
     if (loading) return;
     setConversationId(null);
     setMessages([]);
-    setActiveSpecialists([]);
     setDraft("");
     setError("");
   };
@@ -85,12 +81,11 @@ export default function AssistantChat({ organizationId }: { organizationId: stri
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "A solicitação não foi concluída.");
       setConversationId(data.conversationId);
-      setActiveSpecialists(data.specialists || []);
       setMessages((current) => [...current, {
         id: `answer-${Date.now()}`,
         sender_role: "assistant",
         content: data.answer,
-        specialists: (data.specialists || []).map((item: Specialist) => item.name),
+        specialists: (data.specialists || []).map((item: { name: string }) => item.name),
       }]);
       await loadConversations();
     } catch (err) {
