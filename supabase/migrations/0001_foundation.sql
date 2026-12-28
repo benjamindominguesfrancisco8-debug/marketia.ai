@@ -146,3 +146,43 @@ create policy "Authenticated can read permission catalog" on public.permissions 
 drop policy if exists "Authenticated can read role permissions" on public.role_permissions;
 create policy "Authenticated can read role permissions" on public.role_permissions for select to authenticated using(true);
 -- Deliberately no direct client writes to memberships, permission definitions or audit history.
+
+
+-- Atomic onboarding: organization, owner membership, business profile and audit event
+-- are committed together, so a partial setup cannot leave an unusable workspace.
+create or replace function public.complete_onboarding(
+ p_name text,
+ p_segment text,
+ p_company_size text,
+ p_target_audience text,
+ p_primary_goal text,
+ p_main_challenge text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+ v_user_id uuid:=(select auth.uid());
+ v_organization_id uuid;
+begin
+ if v_user_id is null then raise exception 'authentication required'; end if;
+ if char_length(trim(coalesce(p_name,''))) not between 2 and 120 then raise exception 'invalid business name'; end if;
+ if char_length(trim(coalesce(p_segment,''))) not between 2 and 100 then raise exception 'invalid business segment'; end if;
+ if p_company_size not in ('solo','micro','small','medium','large') then raise exception 'invalid company size'; end if;
+ if char_length(trim(coalesce(p_target_audience,''))) not between 10 and 1200 then raise exception 'invalid target audience'; end if;
+ if p_primary_goal not in ('more_sales','brand_awareness','leads','retention','organization','other') then raise exception 'invalid primary goal'; end if;
+ if char_length(trim(coalesce(p_main_challenge,''))) not between 10 and 1200 then raise exception 'invalid main challenge'; end if;
+
+ insert into public.organizations(name,created_by) values(trim(p_name),v_user_id) returning id into v_organization_id;
+ insert into public.organization_members(organization_id,user_id,role) values(v_organization_id,v_user_id,'owner');
+ insert into public.business_profiles(organization_id,segment,company_size,target_audience,primary_goal,main_challenge,created_by)
+ values(v_organization_id,trim(p_segment),p_company_size,trim(p_target_audience),p_primary_goal,trim(p_main_challenge),v_user_id);
+ insert into public.audit_logs(organization_id,actor_user_id,action,resource_type,resource_id)
+ values(v_organization_id,v_user_id,'organization.onboarding_completed','organization',v_organization_id::text);
+ return v_organization_id;
+end;
+$$;
+revoke all on function public.complete_onboarding(text,text,text,text,text,text) from public;
+grant execute on function public.complete_onboarding(text,text,text,text,text,text) to authenticated;
