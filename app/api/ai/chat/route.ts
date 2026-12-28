@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { buildSpecialistContext, selectSpecialists, specialistCatalog } from "@/lib/ai/specialists";
+import { buildSpecialistContext, isStrategyRequest, selectSpecialists, specialistCatalog } from "@/lib/ai/specialists";
 import type { SpecialistId } from "@/lib/ai/specialists";
 import { generateAIResponse, getAIProviderConfigStatus } from "@/lib/ai/provider";
 
@@ -71,15 +71,20 @@ export async function POST(request: Request) {
     return jsonError("Você atingiu o limite temporário de solicitações. Aguarde um minuto.", 429);
   }
 
-  const { data: planAllowance, error: planError } = await supabase.rpc("consume_ai_generation", {
-    p_organization_id: organizationId,
-  });
+  const strategyRequest = isStrategyRequest(message);
+  const { data: planAllowance, error: planError } = await supabase.rpc(
+    strategyRequest ? "consume_ai_strategy" : "consume_ai_generation",
+    { p_organization_id: organizationId },
+  );
   if (planError || !planAllowance) return jsonError("Não foi possível validar o limite do seu plano.", 503);
   if (planAllowance.allowed !== true) {
-    return jsonError(`Você atingiu o limite de ${planAllowance.limit} gerações do plano ${String(planAllowance.plan).toUpperCase()} neste mês. Atualize seu plano para continuar.`, 402);
+    const kind = strategyRequest ? "estratégias" : "gerações de conteúdo";
+    return jsonError(`Você atingiu o limite de ${planAllowance.limit} ${kind} do plano ${String(planAllowance.plan).toUpperCase()} neste mês. Atualize seu plano para continuar.`, 402);
   }
   const releaseGeneration = async () => {
-    await supabase.rpc("release_ai_generation", { p_organization_id: organizationId });
+    await supabase.rpc(strategyRequest ? "release_ai_strategy" : "release_ai_generation", {
+      p_organization_id: organizationId,
+    });
   };
 
   if (!activeConversationId) {
