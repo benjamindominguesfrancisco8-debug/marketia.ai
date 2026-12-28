@@ -58,6 +58,17 @@ alter table public.billing_subscriptions enable row level security;
 alter table public.billing_payments enable row level security;
 alter table public.developer_access_codes enable row level security;
 
+insert into public.permissions(key,description) values
+  ('billing.view','Visualizar plano, pagamentos e situação da cobrança da organização'),
+  ('billing.manage','Contratar, alterar e gerenciar a cobrança da organização')
+on conflict (key) do update set description=excluded.description;
+
+insert into public.role_permissions(role,permission_key) values
+  ('owner','billing.view'),('owner','billing.manage'),
+  ('admin','billing.view'),('admin','billing.manage'),
+  ('manager','billing.view')
+on conflict (role,permission_key) do nothing;
+
 drop policy if exists "Billing viewers can read organization subscription" on public.billing_subscriptions;
 create policy "Billing viewers can read organization subscription"
 on public.billing_subscriptions for select to authenticated
