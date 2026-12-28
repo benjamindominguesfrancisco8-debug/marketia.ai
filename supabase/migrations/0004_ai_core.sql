@@ -51,7 +51,7 @@ with check(
   created_by=(select auth.uid())
   and public.has_org_permission(organization_id,'ai.use')
   and exists(select 1 from public.ai_conversations c
-    where c.id=conversation_id and c.organization_id=organization_id)
+    where c.id=ai_messages.conversation_id and c.organization_id=ai_messages.organization_id)
 );
 
 create table if not exists public.ai_rate_limits (
