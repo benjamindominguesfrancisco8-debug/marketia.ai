@@ -4,7 +4,7 @@ Plataforma web responsiva de inteligência de marketing, construída com Next.js
 
 ## Estado do projeto
 
-**Fase 2 — Contas, organizações, permissões e diagnóstico inicial.**
+**Fase 3 — Base de contas, equipes e núcleo inicial da inteligência central.**
 
 Implementado no código:
 - Cadastro e login por e-mail e senha.
@@ -54,3 +54,21 @@ npm run build
 - Dados de cada organização são protegidos por RLS.
 - A criação inicial é realizada por uma função SQL autenticada e transacional.
 - Não há cobrança nem execução de campanhas nesta fase.
+
+## Núcleo inicial de IA
+
+A fase inicial da inteligência central inclui:
+- Seleção determinística de até três especialistas internos por intenção.
+- Contexto empresarial autorizado e histórico recente da conversa.
+- Camada de provedor compatível com Chat Completions, configurada somente no servidor.
+- Persistência de conversas e mensagens com RLS por organização.
+- Limite inicial de 12 solicitações por usuário por minuto, validado no banco.
+- Respostas que distinguem dados conhecidos de hipóteses e não alegam ações externas não executadas.
+
+### Variáveis adicionais do servidor
+
+Configure `AI_PROVIDER_API_KEY`, `AI_MODEL` e, opcionalmente, `AI_PROVIDER_BASE_URL` no ambiente de execução. Não coloque essas credenciais em variáveis `NEXT_PUBLIC_*`, no navegador ou no GitHub.
+
+A rota `POST /api/ai/chat` recebe `organizationId`, `message` e opcionalmente `conversationId`. O provedor externo ainda precisa ser configurado para habilitar respostas reais. Sem essas variáveis, a rota retorna um aviso de configuração e não simula uma resposta de IA.
+
+Execute também `supabase/migrations/0004_ai_core.sql` no SQL Editor do Supabase antes de usar o histórico e o limite de requisições.
