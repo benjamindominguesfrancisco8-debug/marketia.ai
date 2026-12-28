@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   }
 
   if (!getAIProviderConfigStatus().apiKeyConfigured) {
-    return jsonError("A chave do OpenAI não está configurada na Vercel. O administrador precisa adicioná-la em OPENAI_API_KEY.", 503);
+    return jsonError("A chave da OpenAI não está configurada na Vercel. O administrador precisa adicioná-la em OPENAI_API_KEY.", 503);
   }
   if (!getAIProviderConfigStatus().modelConfigured) {
     return jsonError("O modelo de IA não está configurado na Vercel. O administrador precisa preencher OPENAI_MODEL.", 503);
