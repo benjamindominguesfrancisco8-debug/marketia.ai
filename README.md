@@ -86,3 +86,11 @@ A fase inicial da inteligência central inclui:
 Configure `AI_PROVIDER_API_KEY`, `AI_MODEL` e, opcionalmente, `AI_PROVIDER_BASE_URL` no ambiente de execução. Não coloque essas credenciais em variáveis `NEXT_PUBLIC_*`, no navegador ou no GitHub.
 
 As rotas `POST /api/ai/chat` e `GET /api/ai/chat` enviam mensagens e consultam o histórico. O provedor externo precisa de uma chave válida para habilitar respostas reais. Sem essas variáveis, a rota retorna um aviso de configuração e não simula uma resposta de IA.
+
+## Cobrança e acesso de desenvolvedor
+
+A área `/plans` oferece os planos Starter, Pro e Business, com períodos mensal, trimestral (5% de desconto) e anual (20% de desconto). O Pix usa checkout de pagamento único e exige renovação manual; o cartão inicia uma assinatura recorrente no Mercado Pago. O acesso só é ativado após notificação de pagamento aprovada e validação da assinatura do webhook.
+
+A área `/developer` é restrita aos endereços listados em `PLATFORM_DEVELOPER_EMAILS`. Ela emite códigos aleatórios, armazenados somente como hash, de uso único e validade de 24 horas. O resgate exige que o usuário seja owner/admin da organização.
+
+Variáveis adicionais: `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `PLATFORM_DEVELOPER_EMAILS` e `NEXT_PUBLIC_SITE_URL`. Credenciais privadas são exclusivas do servidor. A chave service-role nunca deve ser exposta ao navegador.
