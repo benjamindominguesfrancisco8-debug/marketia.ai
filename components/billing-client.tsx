@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { calculatePriceCents, formatBRL, PLAN_CATALOG, type BillingPeriod, type PlanKey, type PaymentMethod } from "@/lib/billing/plans";
 
 export default function BillingClient({ organizationId, currentPlan }: { organizationId: string; currentPlan: string | null }) {
@@ -27,7 +27,7 @@ export default function BillingClient({ organizationId, currentPlan }: { organiz
     }
   }
 
-  async function redeemCode(event: React.FormEvent<HTMLFormElement>) {
+  async function redeemCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setCodeBusy(true); setError(""); setNotice("");
     try {
       const response = await fetch("/api/developer/redeem", {
