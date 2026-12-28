@@ -4,7 +4,7 @@ Plataforma web responsiva de inteligência de marketing, construída com Next.js
 
 ## Estado do projeto
 
-**Fase 3 — Base de contas, equipes e núcleo inicial da inteligência central.**
+**Fase 4 — Contas, equipes e primeira interface da inteligência central.**
 
 Implementado no código:
 - Cadastro e login por e-mail e senha.
@@ -14,8 +14,11 @@ Implementado no código:
 - Diagnóstico inicial do negócio salvo no banco.
 - Estrutura inicial de permissões granulares e isolamento por organização via Row Level Security (RLS).
 - Registro inicial de eventos de auditoria.
+- Chat da inteligência central com histórico persistido por organização.
+- Seleção inicial de especialistas e integração de servidor com API compatível com Chat Completions.
+- Verificação de permissão `ai.use` e limite inicial de solicitações no banco.
 
-Ainda não implementado: orquestrador de IA, especialistas conectados a modelos, biblioteca de arquivos, memória híbrida, transcrição, cobrança e analytics.
+Ainda não implementado: biblioteca de arquivos, memória híbrida, transcrição, cobrança e analytics. A orquestração atual seleciona especialistas por intenção e executa uma única chamada ao modelo; a execução coordenada em múltiplas etapas ainda será desenvolvida.
 
 ## Requisitos
 
@@ -69,6 +72,6 @@ A fase inicial da inteligência central inclui:
 
 Configure `AI_PROVIDER_API_KEY`, `AI_MODEL` e, opcionalmente, `AI_PROVIDER_BASE_URL` no ambiente de execução. Não coloque essas credenciais em variáveis `NEXT_PUBLIC_*`, no navegador ou no GitHub.
 
-A rota `POST /api/ai/chat` recebe `organizationId`, `message` e opcionalmente `conversationId`. O provedor externo ainda precisa ser configurado para habilitar respostas reais. Sem essas variáveis, a rota retorna um aviso de configuração e não simula uma resposta de IA.
+As rotas `POST /api/ai/chat` e `GET /api/ai/chat` enviam mensagens e consultam o histórico. O provedor externo ainda precisa ser configurado para habilitar respostas reais. Sem essas variáveis, a rota retorna um aviso de configuração e não simula uma resposta de IA.
 
 As migrações devem ser aplicadas na ordem indicada acima antes de usar autenticação, equipes e histórico de IA.
