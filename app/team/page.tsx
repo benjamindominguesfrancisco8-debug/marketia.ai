@@ -52,8 +52,15 @@ export default async function TeamPage({
         .order("created_at", { ascending: false })
     : { data: [] };
 
+  const inviteBaseUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : "http://localhost:3000");
   const inviteUrl = params.token
-    ? `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/invite?token=${encodeURIComponent(params.token)}`
+    ? new URL(`/invite?token=${encodeURIComponent(params.token)}`, inviteBaseUrl).toString()
     : null;
 
   return (

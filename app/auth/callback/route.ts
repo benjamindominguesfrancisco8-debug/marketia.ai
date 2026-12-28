@@ -11,8 +11,16 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/onboarding";
-      return NextResponse.redirect(new URL(safeNext, requestUrl.origin));
+      let destination = new URL("/onboarding", requestUrl.origin);
+      if (next) {
+        try {
+          const candidate = new URL(next, requestUrl.origin);
+          if (candidate.origin === requestUrl.origin) destination = candidate;
+        } catch {
+          // Invalid redirect targets fall back to the onboarding page.
+        }
+      }
+      return NextResponse.redirect(destination);
     }
   }
 
