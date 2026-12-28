@@ -1,17 +1,35 @@
 # MARKETIA.AI
 
-Plataforma web responsiva de inteligência de marketing, construída com Next.js, React e TypeScript.
+Plataforma web responsiva de inteligência de marketing, construída com Next.js, React, TypeScript e Supabase.
 
 ## Estado do projeto
 
-**Fase 1 — Fundação e protótipo visual.**
+**Fase 2 — Contas, organizações, permissões e diagnóstico inicial.**
 
-O repositório contém a estrutura inicial da aplicação e uma primeira proposta de painel. A interface ainda é um protótipo: autenticação, banco de dados, IA, biblioteca, cobrança e transcrição não estão implementados nesta etapa.
+Implementado no código:
+- Cadastro e login por e-mail e senha.
+- Confirmação de e-mail pelo fluxo PKCE do Supabase.
+- Sessão em cookies com renovação no servidor.
+- Criação do espaço de trabalho com papel inicial de proprietário.
+- Diagnóstico inicial do negócio salvo no banco.
+- Estrutura inicial de permissões granulares e isolamento por organização via Row Level Security (RLS).
+- Registro inicial de eventos de auditoria.
+
+Ainda não implementado: orquestrador de IA, especialistas conectados a modelos, biblioteca de arquivos, memória híbrida, transcrição, cobrança e analytics.
 
 ## Requisitos
 
 - Node.js 22 ou superior
 - npm 10 ou superior
+- Projeto Supabase
+
+## Configuração do Supabase
+
+1. Crie um projeto Supabase.
+2. Abra o SQL Editor do projeto e execute `supabase/migrations/0001_foundation.sql`.
+3. Em Authentication > URL Configuration, configure a URL local `http://localhost:3000` e adicione `http://localhost:3000/auth/callback` às URLs permitidas.
+4. Em Project Settings > API, copie a Project URL e a publishable key.
+5. Copie `.env.example` para `.env.local` e preencha as duas variáveis.
 
 ## Executar localmente
 
@@ -29,13 +47,10 @@ npm run typecheck
 npm run build
 ```
 
-## Diretrizes de arquitetura
-
-A aplicação será evoluída como um monólito modular. Os módulos previstos incluem contas e organizações, equipes e permissões, biblioteca, memória híbrida, orquestrador de IA e especialistas, transcrição, planos e cobrança, analytics e auditoria.
-
 ## Segurança
 
 - Nunca versionar arquivos `.env`, tokens, senhas ou chaves privadas.
-- Segredos devem ser configurados no ambiente de implantação.
-- Dados de cada organização deverão ser isolados e autorizados no servidor.
-- Ações sensíveis exigirão autorização e confirmação adequadas.
+- O navegador recebe apenas a publishable key; não use secret/service-role keys no cliente.
+- Dados de cada organização são protegidos por RLS.
+- A criação inicial é realizada por uma função SQL autenticada e transacional.
+- Não há cobrança nem execução de campanhas nesta fase.
