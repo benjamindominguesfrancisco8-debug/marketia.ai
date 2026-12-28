@@ -27,15 +27,15 @@ export async function POST(request: Request) {
   if (!parsed.success) return jsonError("Confira a organização e escreva uma mensagem de até 6.000 caracteres.", 400);
   const { organizationId, conversationId, message } = parsed.data;
 
-  if (!isAIProviderConfigured()) {
-    return jsonError("A inteligência central está pronta para integração, mas o provedor de IA ainda não foi configurado pelo administrador.", 503);
-  }
-
   const { data: allowed, error: permissionError } = await supabase.rpc("has_org_permission", {
     p_organization_id: organizationId,
     p_permission: "ai.use",
   });
   if (permissionError || allowed !== true) return jsonError("Você não tem permissão para usar a inteligência desta organização.", 403);
+
+  if (!isAIProviderConfigured()) {
+    return jsonError("A inteligência central está pronta para integração, mas o provedor de IA ainda não foi configurado pelo administrador.", 503);
+  }
 
   const { data: withinLimit, error: limitError } = await supabase.rpc("consume_ai_request", { p_limit: 12 });
   if (limitError) return jsonError("Não foi possível validar o limite de uso. Tente novamente.", 503);
@@ -115,7 +115,7 @@ REGRAS:
       { role: "system", content: systemPrompt },
       ...priorMessages,
       { role: "user", content: message },
-    ], specialistIds);
+    ]);
   } catch (error) {
     const messageText = error instanceof Error ? error.message : "Falha inesperada ao consultar a inteligência.";
     return jsonError(messageText, 502);
@@ -166,9 +166,9 @@ export async function GET(request: Request) {
     const { data: messages, error: messagesError } = await supabase
       .from("ai_messages").select("id,sender_role,content,specialists,created_at")
       .eq("conversation_id", conversationId).eq("organization_id", organizationId)
-      .order("created_at", { ascending: true }).limit(100);
+      .order("created_at", { ascending: false }).limit(100);
     if (messagesError) return jsonError("Não foi possível carregar as mensagens.", 500);
-    return NextResponse.json({ conversation, messages: messages || [] });
+    return NextResponse.json({ conversation, messages: (messages || []).reverse() });
   }
 
   const { data: conversations, error } = await supabase
