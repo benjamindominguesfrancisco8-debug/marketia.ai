@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const requestSchema = z.object({
   organizationId: z.string().uuid(),
-  conversationId: z.string().uuid().optional(),
+  conversationId: z.string().uuid().nullable().optional(),
   message: z.string().trim().min(1).max(6000),
 });
 
