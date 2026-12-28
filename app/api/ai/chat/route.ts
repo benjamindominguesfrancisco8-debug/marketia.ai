@@ -136,3 +136,44 @@ REGRAS:
   }));
   return NextResponse.json({ conversationId: activeConversationId, answer, specialists });
 }
+
+
+export async function GET(request: Request) {
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+  if (claimsError || typeof userId !== "string") return jsonError("Faça login para acessar o histórico.", 401);
+
+  const url = new URL(request.url);
+  const organizationId = url.searchParams.get("organizationId");
+  const conversationId = url.searchParams.get("conversationId");
+  if (!organizationId || !z.string().uuid().safeParse(organizationId).success) {
+    return jsonError("Organização inválida.", 400);
+  }
+
+  const { data: allowed, error: permissionError } = await supabase.rpc("has_org_permission", {
+    p_organization_id: organizationId,
+    p_permission: "ai.use",
+  });
+  if (permissionError || allowed !== true) return jsonError("Você não tem permissão para acessar este histórico.", 403);
+
+  if (conversationId) {
+    if (!z.string().uuid().safeParse(conversationId).success) return jsonError("Conversa inválida.", 400);
+    const { data: conversation, error: conversationError } = await supabase
+      .from("ai_conversations").select("id,title,created_at,updated_at")
+      .eq("id", conversationId).eq("organization_id", organizationId).maybeSingle();
+    if (conversationError || !conversation) return jsonError("Conversa não encontrada.", 404);
+    const { data: messages, error: messagesError } = await supabase
+      .from("ai_messages").select("id,sender_role,content,specialists,created_at")
+      .eq("conversation_id", conversationId).eq("organization_id", organizationId)
+      .order("created_at", { ascending: true }).limit(100);
+    if (messagesError) return jsonError("Não foi possível carregar as mensagens.", 500);
+    return NextResponse.json({ conversation, messages: messages || [] });
+  }
+
+  const { data: conversations, error } = await supabase
+    .from("ai_conversations").select("id,title,created_at,updated_at")
+    .eq("organization_id", organizationId).order("updated_at", { ascending: false }).limit(30);
+  if (error) return jsonError("Não foi possível carregar as conversas.", 500);
+  return NextResponse.json({ conversations: conversations || [] });
+}
