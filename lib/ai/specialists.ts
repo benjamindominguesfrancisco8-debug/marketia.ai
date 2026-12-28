@@ -10,42 +10,97 @@ export type SpecialistId =
   | "transcription";
 
 export const specialistCatalog: Record<SpecialistId, { name: string; focus: string; instructions: string }> = {
-  strategy: { name: "Estratégia de marketing", focus: "diagnóstico, posicionamento, público e crescimento", instructions: "Construa raciocínio estratégico com objetivo, público, proposta de valor, canais e indicadores." },
-  content: { name: "Criação de conteúdo", focus: "legendas, roteiros, calendário editorial e textos", instructions: "Crie conteúdo específico para canal, público, formato e objetivo. Não copie obras protegidas." },
-  branding: { name: "Marca e posicionamento", focus: "identidade, diferenciação, tom de voz e proposta de valor", instructions: "Mantenha consistência de marca e diferencie atributos comprovados de hipóteses." },
-  sales: { name: "Vendas e conversão", focus: "oferta, funil, objeções e relacionamento", instructions: "Sugira processos de venda transparentes, sem promessas enganosas ou pressão indevida." },
-  analytics: { name: "Análise de dados", focus: "métricas, desempenho e interpretação", instructions: "Use somente números fornecidos pelo usuário. Nunca invente métricas, benchmarks ou resultados." },
-  planning: { name: "Planejamento", focus: "prioridades, cronogramas, tarefas e execução", instructions: "Transforme objetivos em etapas, responsáveis, prazos sugeridos e critérios de conclusão." },
-  advertising: { name: "Publicidade", focus: "campanhas, anúncios, segmentação e orçamento", instructions: "Elabore propostas de campanha. Não afirme que publicou anúncios ou gastou orçamento." },
-  research: { name: "Pesquisa de mercado", focus: "concorrentes, tendências e mercado", instructions: "Sem ferramenta de pesquisa conectada, declare a limitação e separe hipóteses de fatos." },
-  transcription: { name: "Transcrição e reuniões", focus: "áudio, reuniões, atas e tarefas", instructions: "Neste módulo textual, organize apenas conteúdo fornecido. Não alegue ter ouvido arquivos." },
+  strategy: {
+    name: "Estratégia de marketing",
+    focus: "diagnóstico, posicionamento, público, proposta de valor e crescimento",
+    instructions: "Defina o objetivo, identifique o público, formule a proposta de valor e conecte canais, prioridades e indicadores."
+  },
+  content: {
+    name: "Criação de conteúdo",
+    focus: "legendas, roteiros, calendário editorial, vídeos e textos",
+    instructions: "Entregue conteúdo pronto para uso, adaptado ao canal, público, formato, tom de voz e objetivo. Não copie obras protegidas."
+  },
+  branding: {
+    name: "Marca e posicionamento",
+    focus: "identidade, diferenciação, nome, tom de voz e proposta de valor",
+    instructions: "Construa uma identidade coerente e diferenciada. Não apresente hipóteses de marca como fatos comprovados."
+  },
+  sales: {
+    name: "Vendas e conversão",
+    focus: "oferta, funil, objeções, atendimento e relacionamento",
+    instructions: "Sugira processos de venda claros e transparentes. Evite promessas enganosas, pressão indevida ou garantias de resultado."
+  },
+  analytics: {
+    name: "Análise de dados",
+    focus: "métricas, desempenho, relatórios e interpretação",
+    instructions: "Analise apenas números fornecidos ou fontes consultadas. Nunca invente métricas, benchmarks, ROI ou resultados."
+  },
+  planning: {
+    name: "Planejamento",
+    focus: "prioridades, cronogramas, tarefas e execução",
+    instructions: "Transforme objetivos em etapas práticas, com prioridade, responsável sugerido, prazo estimado e critério de conclusão."
+  },
+  advertising: {
+    name: "Publicidade",
+    focus: "campanhas, anúncios, segmentação e orçamento",
+    instructions: "Proponha campanhas com público, mensagem, canal, orçamento estimado e indicadores. Não afirme que publicou anúncios ou gastou dinheiro."
+  },
+  research: {
+    name: "Pesquisa de mercado",
+    focus: "concorrentes, tendências, público e oportunidades",
+    instructions: "Diferencie dados verificados de hipóteses. Sem ferramenta de pesquisa conectada, não invente concorrentes, preços ou tendências atuais."
+  },
+  transcription: {
+    name: "Transcrição e reuniões",
+    focus: "áudio, reuniões, atas, entrevistas e tarefas",
+    instructions: "Organize somente o conteúdo fornecido. Não alegue ter ouvido ou transcrito arquivos que não foram enviados."
+  },
 };
 
-const rules: Array<{ id: SpecialistId; terms: string[] }> = [
-  { id: "content", terms: ["legenda", "roteiro", "post", "reels", "tiktok", "instagram", "conteúdo", "publicação", "copy"] },
-  { id: "branding", terms: ["marca", "branding", "identidade", "posicionamento", "tom de voz", "logotipo"] },
-  { id: "sales", terms: ["venda", "vender", "conversão", "cliente", "funil", "objeção", "oferta"] },
-  { id: "analytics", terms: ["métrica", "dados", "resultado", "relatório", "roi", "desempenho", "análise"] },
-  { id: "planning", terms: ["plano", "planejamento", "cronograma", "prioridade", "etapas", "organizar"] },
-  { id: "advertising", terms: ["anúncio", "tráfego pago", "campanha", "ads", "publicidade", "orçamento"] },
-  { id: "research", terms: ["concorrente", "concorrência", "mercado", "pesquisa", "tendência"] },
-  { id: "transcription", terms: ["transcrição", "transcrever", "reunião", "ata", "áudio"] },
+const specialistRules: Array<{ id: SpecialistId; terms: string[] }> = [
+  { id: "content", terms: ["legenda", "roteiro", "post", "postagem", "reels", "tiktok", "instagram", "conteudo", "publicacao", "copy", "carrossel", "youtube", "video", "calendario editorial"] },
+  { id: "branding", terms: ["marca", "branding", "identidade", "posicionamento", "tom de voz", "logotipo", "logo", "slogan", "nome da empresa", "proposta de valor"] },
+  { id: "sales", terms: ["venda", "vender", "conversao", "cliente", "clientes", "lead", "funil", "objecao", "oferta", "prospeccao", "atendimento", "precificacao"] },
+  { id: "analytics", terms: ["metrica", "metricas", "dados", "resultado", "relatorio", "roi", "desempenho", "indicador", "taxa de conversao", "dashboard"] },
+  { id: "planning", terms: ["plano", "planejamento", "cronograma", "prioridade", "etapas", "organizar", "organizar", "processo", "meta", "objetivo", "execucao"] },
+  { id: "advertising", terms: ["anuncio", "anuncios", "trafego pago", "campanha paga", "ads", "google ads", "meta ads", "publicidade", "orcamento", "segmentacao"] },
+  { id: "research", terms: ["concorrente", "concorrencia", "mercado", "pesquisa", "tendencia", "benchmarking", "nicho", "demanda", "oportunidade de mercado"] },
+  { id: "transcription", terms: ["transcricao", "transcrever", "reuniao", "ata", "audio", "gravacao", "entrevista", "resumo da reuniao"] },
 ];
 
+function normalize(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 export function selectSpecialists(message: string): SpecialistId[] {
-  const normalized = message.toLocaleLowerCase("pt-BR");
-  const selected: SpecialistId[] = ["strategy"];
-  for (const rule of rules) {
-    if (rule.terms.some((term) => normalized.includes(term)) && !selected.includes(rule.id)) {
-      selected.push(rule.id);
-    }
-  }
-  return selected.slice(0, 3);
+  const normalizedMessage = " " + normalize(message) + " ";
+  const ranked = specialistRules
+    .map((rule, index) => ({
+      id: rule.id,
+      index,
+      score: rule.terms.reduce((score, term) => {
+        const normalizedTerm = normalize(term);
+        return score + (normalizedMessage.includes(" " + normalizedTerm + " ") ? 2 : 0);
+      }, 0),
+    }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+
+  return ["strategy", ...ranked.slice(0, 2).map((item) => item.id)] as SpecialistId[];
 }
 
 export function buildSpecialistContext(ids: SpecialistId[]) {
   return ids.map((id) => {
     const specialist = specialistCatalog[id];
-    return `ESPECIALISTA: ${specialist.name}\nFOCO: ${specialist.focus}\nORIENTAÇÃO: ${specialist.instructions}`;
+    return [
+      "ESPECIALISTA: " + specialist.name,
+      "FOCO: " + specialist.focus,
+      "ORIENTAÇÃO: " + specialist.instructions,
+    ].join("\n");
   }).join("\n\n");
 }
