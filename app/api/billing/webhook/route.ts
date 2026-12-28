@@ -95,47 +95,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true });
   }
 
-  const { data: priorEvent } = await admin.from("billing_payment_events")
-    .select("id").eq("provider_payment_id", providerPaymentId).maybeSingle();
-  if (priorEvent) return NextResponse.json({ received: true, duplicate: true });
-
-  const { error: eventError } = await admin.from("billing_payment_events").insert({
-    billing_payment_id: localPayment.id, provider_payment_id: providerPaymentId,
-    amount_cents: amountCents, status: "approved",
+  const { data: activation, error: activationError } = await admin.rpc("activate_billing_payment", {
+    p_billing_payment_id: localPayment.id,
+    p_provider_payment_id: providerPaymentId,
+    p_amount_cents: amountCents,
   });
-  if (eventError) return NextResponse.json({ error: "Não foi possível registrar o evento de pagamento." }, { status: 500 });
-
-  const now = new Date();
-  const period = localPayment.billing_period as BillingPeriod;
-  const plan = localPayment.plan_key as PlanKey;
-  const { data: existingSubscription } = await admin.from("billing_subscriptions")
-    .select("current_period_end").eq("organization_id", localPayment.organization_id).maybeSingle();
-  const existingEnd = existingSubscription?.current_period_end ? new Date(existingSubscription.current_period_end) : null;
-  const periodStart = existingEnd && existingEnd > now ? existingEnd : now;
-  const end = getPeriodEnd(periodStart, period);
-  const limits = PLAN_CATALOG[plan];
-
-  const { error: paymentUpdateError } = await admin.from("billing_payments").update({
-    status: "approved", provider_payment_id: providerPaymentId, approved_at: now.toISOString(), updated_at: now.toISOString(),
-  }).eq("id", localPayment.id);
-  if (paymentUpdateError) return NextResponse.json({ error: "Não foi possível atualizar o pagamento." }, { status: 500 });
-
-  const { error: subscriptionError } = await admin.from("billing_subscriptions").upsert({
-    organization_id: localPayment.organization_id,
-    plan_key: plan, billing_period: period, status: "active", provider: "mercadopago",
-    provider_subscription_id: localPayment.provider_subscription_id || null,
-    current_period_start: periodStart.toISOString(), current_period_end: end.toISOString(),
-    generations_limit: limits.generations, brands_limit: limits.brands,
-    is_developer_grant: false, updated_at: now.toISOString(),
-  }, { onConflict: "organization_id" });
-  if (subscriptionError) {
-    console.error("[billing] Subscription activation failed", subscriptionError.message);
+  if (activationError) {
+    console.error("[billing] Atomic activation failed", activationError.message);
     return NextResponse.json({ error: "Pagamento aprovado, mas ativação pendente de reconciliação." }, { status: 500 });
   }
-  await admin.from("audit_logs").insert({
-    organization_id: localPayment.organization_id, actor_user_id: localPayment.user_id,
-    action: "billing.subscription_activated", resource_type: "subscription",
-    resource_id: localPayment.organization_id, metadata: { payment_id: localPayment.id, provider_payment_id: providerPaymentId, plan, period, amount_cents: amountCents },
-  });
-  return NextResponse.json({ received: true, activated: true });
+  return NextResponse.json({ received: true, activated: activation?.activated === true, duplicate: activation?.duplicate === true });
 }
